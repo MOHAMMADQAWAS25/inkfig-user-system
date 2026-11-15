@@ -33,9 +33,20 @@ The platform will support multiple ways of presenting and discovering artwork. T
 5. If accepted, the artwork becomes part of the event.
 6. If rejected, the student receives the teacher's rejection reason.
 
-## Project status
+## Current state and collaboration
 
-This document records the initial product direction, not a complete specification. Detailed requirements, artwork presentation modes, algorithms, roles, permissions, and additional workflows will be defined as the project develops.
+The product vision above records the original direction, not an unimplemented-feature
+list or a current role specification. Supervisors, admins and system administrators
+now manage exhibitions; implemented scope and remaining work are summarized in
+[PROJECT_STATE](docs/agent/PROJECT_STATE.md).
+
+Agents start with [AGENTS.md](AGENTS.md), the active task handoff and relevant bounded
+memory. Three collaborators use independent checkouts and the existing approved
+direct-main workflow: [procedure](docs/collaboration/WORKFLOW.md),
+[repositories/contracts](docs/collaboration/RELATED_REPOS.md).
+Source/DTOs and current memory supersede stale historical prose; the existing
+AGENT_FEATURE_LOG.md stays append-only. Do not run manual deployments, migrations
+or production writes merely to initialize project memory.
 
 ## Development
 
@@ -50,8 +61,10 @@ The health endpoint is available at `/health` and `/api/v1/health`.
 
 ## Account registration
 
-`POST /api/v1/auth/signup` creates an active Supabase Auth user and the matching
-`public.user_profiles` record. Every field is required: email, full name, phone
+`POST /api/v1/auth/signup` starts InkFig's own pending email-verification flow.
+Verification activates the account; password hashing, JWT issuance and refresh
+sessions belong to this backend, not Supabase Auth. Supabase stores PostgreSQL
+records and uploaded files. Every field is required: email, full name, phone
 number, gender, date of birth, password, and password confirmation. The backend
 accepts only `8digits@students.hebron.edu` student addresses or addresses ending
 in `@hebron.edu`, and phone numbers must contain exactly 10 digits; client-side

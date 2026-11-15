@@ -1,0 +1,38 @@
+# Identity and community domain model
+Updated: 2026-11-15. Models/migrations are source of exact columns/FKs:
+[models](../../src/infrastructure/db/postgres/models),
+[migrations](../../migrations), [DTOs](../../src/entities/dto).
+
+## Entities and ownership
+- user_accounts: primary email, password hash, verification/account state, token version.
+- user_profiles: name, phone, gender, DOB, avatar path, backup email and first-login state.
+- roles/permissions/user_roles/role_permissions: access model separate from profile fields.
+- Pending verification: profile/credential challenge and hashed email-code state.
+- Password-reset challenges: hashed code/attempt/expiry, short-lived verified reset state.
+- Refresh sessions/tokens: server-tracked lifecycle; raw credentials never project memory.
+- Email-code rate limits: per-email send budget/block state, shared policy across flows.
+- User follows: follower/following pair; no self-follow; counts/lists are paginated.
+- Notifications: durable actor/recipient/action/target/read state, separate from transport.
+- WebSocket connections: API Gateway connection_id -> user; connect/disconnect/stale cleanup.
+- Avatar cleanup: existing scheduled orphan candidate cleanup, not general code cleanup.
+- Reports: user/work target, reporter/reason/details/status; duplicate guards persist.
+- Reporter restriction: ability to create reports, NOT account deactivation or target ban.
+- Search history: per-user recent queries + selected artist; bounded20, recency/dedup.
+- Main-system works/events/votes reference identity; user backend does not own their rules.
+
+## Business invariants
+- Ordinary signup primary email is university-scoped; backend validates all required fields.
+  Admin bootstrap/recovery are separate authorized flows, not public signup exceptions.
+- Email/phone uniqueness and role hierarchy live in backend/DB, not only forms.
+- Account verification and active/suspended/deactivated states are not interchangeable.
+- New ordinary account role is user. Viewer denotes anonymous/read-only presentation;
+  do not grant protected API actions from frontend role labels.
+- Cookie/session expiration, code expiry, failed-attempt cap and hourly-send cap differ.
+  Defaults are documented separately from deployment values.
+- Reset requests must not expose whether an address exists; backend decides send eligibility.
+- Notifications exist offline; WebSocket signals alone are not durable inbox records.
+- Toast display != read; save does not create like notifications.
+- Avatar removal/replacement and later orphan cleanup must preserve active references.
+- Report restrictions apply to reporter; moderation target and reporter are distinct IDs.
+- Operation-specific active/verified/hierarchy guards vary; trace real service/repository.
+- Purging expired/used verification/reset codes remains deferred, not an existing general job.

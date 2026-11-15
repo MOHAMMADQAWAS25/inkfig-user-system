@@ -1,0 +1,35 @@
+# User-system decisions
+Updated: 2026-11-15. Approval references are owner instructions in this project/session;
+source and cited feature docs specify current behavior.
+
+- InkFig owns authentication/passwords/session issuance; Supabase Auth is NOT used.
+  This supersedes the original signup README. Supabase remains DB/storage.
+- [Architecture](../ARCHITECTURE.md): async FastAPI services/ports and infrastructure;
+  no imported delivery-domain rules. Python 3.12 SAM/Mangum on AWS Lambda.
+- Browser access/refresh credentials use HttpOnly cookies, not JS local storage tokens.
+  [Cookie policy](../../src/interface/security/auth_cookies.py); Secure/domain are
+  deployment configuration, not implied by local defaults.
+- Settings defaults: access15min, refresh30days, email-code10min, five bad attempts,
+  resend60sec and five sends/hour with hourly block. Do not claim deployed overrides.
+- Registration primary email: eight digits@students.hebron.edu or valid @hebron.edu;
+  required full name/10-digit phone/gender/past DOB/password+confirmation.
+  Backend validates; [DTO](../../src/entities/dto/registration.py).
+- Account activation requires emailed code verification. Brevo sending happens backend-side.
+- Roles: viewer, user, supervisor, admin, system_administrator; permissions are separate.
+  [Role enum](../../src/entities/enums/role.py), authorization dependency and administration service.
+  New ordinary accounts start user; admin cannot grant/administer equal/higher hierarchy
+  where service guards restrict it. Do not infer all routes query live DB permissions.
+- Password recovery is enumeration-resistant; registered/verified eligibility and reset
+  challenge/token policy are backend-owned. Backup email recovery exists; no code cleanup
+  job is approved merely because old codes are expired/used.
+- Notification records persist independently of connection state; WebSocket invalidates
+  REST views. Save actions do not notify. Read marking is panel-open behavior, not toast display.
+- API Gateway creates connection IDs; user Lambda validates short-lived socket JWT tickets
+  and stores/removes connections. This is not Supabase Realtime.
+- Avatar replacement/removal and scheduled orphan cleanup are implemented; do not confuse
+  the existing avatar job with deferred verification/reset-code cleanup.
+- Reports/admin queries filter before SQL pagination; roles/status/reporter restriction
+  remain protected. [Pagination](../server-filtered-pagination.md).
+- 2026-11-15 owner workflow: independent clones, direct-main routine verified changes,
+  bounded memory, published task claims, no implicit manual production operations.
+  Supersedes old complete-feature-log rereads, never log history preservation.

@@ -1,6 +1,7 @@
 # InkFig User System Architecture
 
-This service uses FastAPI and the same practical clean architecture as Shadow:
+This InkFig service uses FastAPI and practical clean architecture. These are
+technical layer boundaries, not another project's business rules:
 
 ```text
 src/
@@ -24,7 +25,10 @@ src/
     `-- repositories/    PostgreSQL repository implementations
 ```
 
-Tests live in `tests/`. PostgreSQL migrations will live in `migrations/` once the migration tool is selected. Every public API is versioned under `/api/v1`; `/health` is also exposed at the root for infrastructure checks.
+Tests live in `tests/`. Versioned migrations already live in `migrations/` and
+use the existing `python -m migrations.run` runner/schema_migrations ledger.
+Running it manually requires explicit approval; see the migration README.
+Public APIs are versioned under `/api/v1`; root `/health` is also an infrastructure check.
 
 ## Dependency rules
 
@@ -36,4 +40,8 @@ Tests live in `tests/`. PostgreSQL migrations will live in `migrations/` once th
 
 ## Service responsibility
 
-The user system owns registration, authentication, users, profiles, roles, permissions, access scopes, university membership, account status, and user lookup endpoints. Artwork and event workflows belong to the main system.
+The user system owns InkFig authentication/passwords/sessions (not Supabase Auth),
+users/profiles/follows/avatars, roles/permissions/status, settings/backup recovery,
+reports/reporter restrictions, search history, notifications and WebSocket tickets/connections.
+Main owns artwork and exhibition workflows/ratings/leaderboards.
+See docs/agent for current contracts, operational limits and remaining work.

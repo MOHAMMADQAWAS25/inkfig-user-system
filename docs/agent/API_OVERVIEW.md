@@ -1,0 +1,49 @@
+# User API overview
+Base configuration: https://user-api.inkfig-hu.com/api/v1.
+[Routes/controllers](../../src/interface/api), [DTOs](../../src/entities/dto),
+[repositories](../../src/infrastructure/repositories) are authoritative, not this summary.
+
+## Identity and sessions
+- POST /auth/signup: required profile/credential fields; pending code challenge,
+  not Supabase Auth and not immediate activation.
+- POST /auth/verify-email: validated code -> account activation; optional avatar completion.
+- POST /auth/resend-verification: challenge/cooldown/hourly send restrictions.
+- POST /auth/login, /auth/refresh, /auth/logout: InkFig sessions and revocation.
+- POST /auth/password-reset/request, /verify, /confirm: eligible recovery challenge,
+  verified short-lived reset token, password replacement/session invalidation.
+- Cookies are set by [auth_cookies](../../src/interface/security/auth_cookies.py):
+  HttpOnly access/refresh, distinct SameSite/path, Secure configured for deployment.
+- Defaults: access15min, refresh30days; code/reset-token10min, five failed attempts,
+  resend60sec, five sends/hour, socket ticket60sec. Check actual config before live claims.
+- [JWT permission dependency](../../src/interface/dependencies/authorization.py):
+  signature/issuer/claims gating; service/repository also enforces operation-specific rules.
+
+## Profile and administration
+- GET /profiles/search: bounded live directory pages; profile/follower/following reads.
+- POST /profiles/avatar-uploads and /avatar-uploads/complete; DELETE /profiles/avatar.
+- PUT/DELETE /profiles/{id}/follow; no self-follow or client-selected actor bypass.
+- GET/PUT /settings/profile; PUT /settings/password, /account-status, /backup-email.
+- GET /admin/users: users.read; query/role/is_active before page plus totals/summary.
+- PATCH /admin/users/{id}/role or /status: hierarchy/permissions enforced backend-side.
+- Account/profile IDs join main-system works; no duplicate auth implementation in main.
+
+## Reports, history and live notification
+- POST /reports: reports.create and current eligibility; duplicate conflicts persist.
+- GET /reports: reports.manage, status/type/reason/sort filters before pagination,
+  total/type_counts. PATCH /reports/{id}: authorized review/action.
+- GET /reports/eligibility, /reports/pending-count; PUT /reports/reporters/{id}/restriction.
+  [Exact filters/scopes](../server-filtered-pagination.md).
+- GET/POST/DELETE /search-history; DELETE /search-history/{entryId}; user-scoped
+  bounded history (20 entries), selected artist stored explicitly.
+- GET /notifications, /notifications/unread-count; PUT /notifications/read.
+- POST /notifications/socket-ticket: authenticated short-lived ticket + configured URL.
+  API Gateway connection IDs handled by [websocket_handler](../../src/websocket_handler.py).
+- Event names used by consumers include notifications.changed, reports.changed,
+  exhibitions.changed; signals invalidate protected REST, not replace durable state.
+- Notification previews/toasts are frontend presentation, not automatic read receipts.
+
+## Compatibility
+Root/prefixed /health are infrastructure checks only. Preserve error codes401/403/
+404/409/422/429/503 per endpoint. Do not expose reset eligibility, private codes,
+other users' notification payloads or credentials. Main depends on shared user tables,
+JWT issuer/key and notification transport; coordinate contract changes first.

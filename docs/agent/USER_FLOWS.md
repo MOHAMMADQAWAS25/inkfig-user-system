@@ -1,0 +1,47 @@
+# User-service end-to-end flows
+Updated: 2026-11-15. [Contracts](API_OVERVIEW.md); service/controller source is authoritative.
+
+## Registration and verification
+1. Visitor submits required university email/profile/password+confirmation.
+2. Backend validates uniqueness/format and prepares pending verification, sends Brevo code.
+3. User enters code; verify hash/expiry/attempt limit before account activation.
+4. Resend observes cooldown + five-codes/hour policy; errors/cooldown are not new account creation.
+5. No pending challenge404 is distinct from existing-account409 or wrong/expired code.
+   Never bypass verification by manually creating an account to hide these errors.
+
+## Login, refresh and logout
+1. Backend verifies InkFig credentials/eligibility and sets HttpOnly cookies/session metadata.
+2. Browser restores session through existing auth flow; authorized401 can refresh then retry once.
+3. Refresh session/version/revocation are backend-owned; never assume open sockets renew JWTs.
+4. Logout revokes/clears session; frontend disconnects socket and clears account-scoped caches.
+   Token lifetime defaults do not establish current production configuration.
+
+## Password and backup-email recovery
+- Current-password change verifies current secret then new password/confirmation.
+- Forgot password: enumeration-safe request -> emailed code -> verify -> short-lived reset
+  token -> new password. Verified code replaces the current-password proof, not all auth.
+- Backup email update uses current password and existing validation; recovery may use
+  configured backup route. First-login reminder is one-time, not a blocking new profile field.
+- Invalid/expired/attempt/send-limit conditions keep errors and retry/wait guidance.
+- Code-table cleanup was deferred by owner; do not silently add production jobs.
+
+## Profiles and avatars
+- Authenticated users search/visit profiles, follow/unfollow and page follower lists.
+- Avatar selection/crop is frontend; scoped upload completion assigns new object.
+- Replace/remove cleans old object through existing cleanup logic; scheduled orphan
+  job supplements failed/abandoned replacement cleanup. Do not delete referenced files.
+
+## Administration and reporting
+- User submits eligible target-specific report; duplicate409 and reporter restriction checked.
+- Authorized manager queries status/type/reason/sort before pagination and opens details.
+- Restrict reporter vs act on target account/work are separate actions with backend guards.
+- User directory role/activity/query filters are server-owned; hierarchy prevents escalation.
+- Report count WebSocket signal -> protected summary/list refetch, not unauthenticated broadcast.
+
+## Live notifications
+1. Signed-in frontend requests socket ticket from user REST with its cookie.
+2. Connect to API Gateway with short-lived ticket; Lambda validates ticket and stores ID.
+3. Backend commits notification/action, then emits best-effort invalidation to connected clients.
+4. Frontend refetches canonical inbox/count; opening panel marks read, toast alone does not.
+5. Offline users see persisted items later; reconnect/open recovers missed signals.
+6. Disconnect removes connection; stale send failures clean records per existing adapter.

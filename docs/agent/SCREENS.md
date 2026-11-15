@@ -1,0 +1,15 @@
+# Screens supported by the user backend
+This repo renders no frontend UI. See
+[frontend screens](../../../inkfig-user-FE/docs/agent/SCREENS.md).
+
+- Login/signup/verify/reset: validation, cooldown/expiry/duplicate/enumeration-safe states.
+- Settings: editable profile, current-password change, emailed-code recovery, backup email.
+- Signup/settings avatars: upload, crop UI, replace/remove; backend stores/cleans objects.
+- Own/public profiles: identity, following/followers lists and aggregate likes.
+- Account directory: live name search and paginated follow actions.
+- Admin users: SQL-filtered query/role/activity, totals and authorized mutations.
+- Admin reports: status/type/reason/sort filters, details popup, reporter restrictions/actions.
+- Notification panel/toasts/badges: persistent records, counters, read marking and socket invalidations.
+- First-login reminder: one-time primary login response flag; optional backup-email setup.
+- The frontend /notifications route remains a placeholder despite implemented panel/transport.
+Actual rendering/RTL/loading/errors live in frontend; HTTP contracts here are not UI prototypes.
