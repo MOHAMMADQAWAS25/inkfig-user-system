@@ -50,7 +50,7 @@ Do not run manual migrations/deployments or production fixtures without explicit
 - WebSocket transport is best effort, not durable event delivery; REST remains canonical.
 - Full notification route is a frontend placeholder; the panel/inbox is the working UI.
 - Report/admin offset pages and separately computed counts are not a frozen snapshot.
-- Deployment versions, pending production migrations and live health are unverified.
+- AWS source 1bb532d released on 2026-11-30. Production health and sign-in passed. No user migration was pending.
 - No authenticated Search Console access/browser bridge established in this session.
 - Personalization/tags remain proposals, not approval to implement a trained recommender.
 - Expired/used email-code cleanup was deferred by owner until later; user service owns it.
