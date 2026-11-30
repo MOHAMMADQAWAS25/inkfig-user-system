@@ -75,9 +75,9 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
             for sql in [
                 "create table content_reports (report_id text,reporter_user_id text,target_type text,target_user_id text,target_work_id text,reason_code text,details text,status text,reviewer_notes text,created_at text,reviewed_at text)",
                 "create table user_profiles (user_id text,full_name text)",
-                "create table user_accounts (user_id text,reporting_blocked boolean)",
+                "create table user_accounts (user_id text,reporting_blocked boolean,account_status text)",
                 "create table user_roles (user_id text,role_code text)",
-                "create table works (work_id text,title text)",
+                "create table works (work_id text,title text,status text,owner_user_id text)",
             ]:
                 session.execute(text(sql))
             ids = []
@@ -85,7 +85,22 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
                 report_id = str(uuid4()); ids.append(report_id)
                 session.execute(text("insert into content_reports values (:id,:actor,:type,:target,null,:reason,null,:status,null,:created,null)"),
                                 {"id": report_id, "actor": str(uuid4()), "type": "work" if index >= 30 else "user", "target": str(uuid4()), "reason": "copyright" if index >= 30 else "spam", "status": "reviewed" if index == 41 else "pending", "created": f"2026-10-{index % 28 + 1:02d}T00:00:00Z"})
+            for index, status in [(30, "active"), (31, "inactive")]:
+                owner, work = str(uuid4()), str(uuid4())
+                session.execute(text("insert into user_accounts values (:id,false,:status)"),
+                                {"id": owner, "status": status})
+                session.execute(text("insert into works values (:work,'Reported work','published',:owner)"),
+                                {"work": work, "owner": owner})
+                session.execute(text("update content_reports set target_work_id=:work where report_id=:report"),
+                                {"work": work, "report": ids[index]})
             principal = Principal(uuid4(), Role.ADMIN, frozenset({"reports.manage"}))
+            targets = await reports.list_reports(
+                principal, cast(AsyncSession, SessionAdapter(session)), "pending", 15, 0, "work", "copyright", sort
+            )
+            by_id = {str(item.report_id): item for item in targets.items}
+            assert by_id[ids[30]].target_work_available and by_id[ids[30]].target_work_published
+            assert not by_id[ids[31]].target_work_available and by_id[ids[31]].target_work_published
+            assert not by_id[ids[32]].target_work_available and not by_id[ids[32]].target_work_published
             adapter = cast(AsyncSession, SessionAdapter(session))
             if sort == "newest":
                 unfiltered = await reports.list_reports(principal, adapter, "pending", 5, 0, None, None, sort)

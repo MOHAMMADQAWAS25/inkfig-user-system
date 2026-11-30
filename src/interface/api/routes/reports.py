@@ -60,6 +60,8 @@ class ReportItem(BaseModel):
     target_user_name: str
     target_work_id: UUID | None
     target_work_title: str | None
+    target_work_available: bool = False
+    target_work_published: bool = False
     reason_code: str
     details: str | None
     status: str
@@ -197,13 +199,16 @@ async def list_reports(
         select r.*, coalesce(reporter.full_name,'Unknown account') reporter_name,
                coalesce(reporter_account.reporting_blocked,false) reporter_reporting_blocked,
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
-               coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title
+               coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title,
+               coalesce(w.status='published' and work_owner.account_status='active',false) target_work_available,
+               coalesce(w.status='published',false) target_work_published
         from content_reports r
         left join user_profiles reporter on reporter.user_id=r.reporter_user_id
         left join user_accounts reporter_account on reporter_account.user_id=r.reporter_user_id
         left join user_roles reporter_role on reporter_role.user_id=r.reporter_user_id
         left join user_profiles target on target.user_id=r.target_user_id
         left join works w on w.work_id=r.target_work_id
+        left join user_accounts work_owner on work_owner.user_id=w.owner_user_id
         where (cast(:status as text) is null or r.status=cast(:status as text))
           and (cast(:reason as text) is null or r.reason_code=cast(:reason as text))
           and (cast(:target_type as text) is null or r.target_type=cast(:target_type as text))
