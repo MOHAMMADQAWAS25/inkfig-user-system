@@ -3852,3 +3852,61 @@ Network is staged in eu-west-1. NAT and the API cutover are pending confirmation
 ### Notes
 
 The VPC uses two private subnets and one public NAT so Brevo sees one address. Both private subnets rely on the same NAT.
+
+
+## 2026-12-02 - Activate fixed AWS egress for Brevo
+
+### Request
+
+Complete the production Brevo fix after administrative sign-in.
+
+### Changes
+
+- Authorized `52.215.122.212` in the InkFig Brevo organization and retained unknown-IP blocking for API keys.
+- Enabled the NAT gateway and attached the production user API Lambda to its private subnets.
+
+### Repositories
+
+- `inkfig-user-system`: fixed egress production activation and verified handoff.
+
+### Files
+
+- `infrastructure/brevo-egress.yaml` and `template.yaml`: deployed the prepared network and Lambda VPC configuration from `952484c`.
+- `docs/collaboration/tasks/INKFIG-BREVO-EGRESS-001.md`: recorded the cutover and verification.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+The API Lambda role gained AWS-managed VPC interface access. Brevo allowlists the reserved IP. Other Lambda functions keep their existing network configuration.
+
+### Frontend
+
+No frontend changes
+
+### Verification
+
+- [passed] CloudFormation NAT activation and Lambda network update.
+- [passed] Three live public health and database-backed authentication checks.
+- [passed] A Lambda on the same two subnets and security group reported the exact reserved outbound IP. Brevo accepted the production API key, reported an active template, and returned HTTP 201 for signup and password-reset sandbox requests.
+- [not run] Live inbox delivery — Brevo sandbox mode does not send email.
+
+### Deployment
+
+AWS stacks `inkfig-brevo-egress` and `inkfig-user-system` were updated directly. The user stack parameter `BrevoEgressStackName` now points to `inkfig-brevo-egress`.
+
+### Git
+
+- Branch: `main`
+- Commit: `952484c` contains the deployed templates.
+- Push: the activation checkpoint promotes the prepared changes to main.
+
+### Notes
+
+The temporary sandbox verification Lambda was removed. The reserved IP belongs to the network stack and must be retained while allowlisted.
