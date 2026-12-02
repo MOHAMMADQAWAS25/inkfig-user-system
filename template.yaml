@@ -40,6 +40,11 @@ Parameters:
     Default: InkFig
   BrevoVerifyEmailTemplateId:
     Type: Number
+  BrevoEgressStackName:
+    Type: String
+    Default: ""
+    AllowedPattern: '^([A-Za-z][A-Za-z0-9-]*)?$'
+    Description: Name of the fixed-IP network stack after its NAT gateway is enabled.
   ProjectName:
     Type: String
     Default: inkfig
@@ -85,6 +90,9 @@ Globals:
         PASSWORD_RESET_TOKEN_TTL_MINUTES: 10
         WEBSOCKET_PUBLIC_URL: !Sub "wss://${NotificationWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/production"
         WEBSOCKET_MANAGEMENT_ENDPOINT: !Sub "https://${NotificationWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/production"
+
+Conditions:
+  UseBrevoFixedEgress: !Not [!Equals [!Ref BrevoEgressStackName, ""]]
 
 Resources:
   NotificationWebSocketApi:
@@ -205,6 +213,15 @@ Resources:
       FunctionName: !Sub "${AWS::StackName}-api"
       CodeUri: .
       Handler: src.lambda_handler.handler
+      VpcConfig: !If
+        - UseBrevoFixedEgress
+        - SubnetIds:
+            Fn::Split:
+              - ","
+              - Fn::ImportValue: !Sub "${BrevoEgressStackName}-SubnetIds"
+          SecurityGroupIds:
+            - Fn::ImportValue: !Sub "${BrevoEgressStackName}-SecurityGroupId"
+        - !Ref AWS::NoValue
       Tags:
         Project: !Ref ProjectName
         Service: user-system

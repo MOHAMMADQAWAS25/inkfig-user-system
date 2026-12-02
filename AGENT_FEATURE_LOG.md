@@ -3793,3 +3793,62 @@ The production AWS SAM stack updated the API, WebSocket and scheduled cleanup fu
 ### Notes
 
 The browser audit covered sign-in and read flows. It did not exercise account creation, uploads, deletion or sustained concurrent traffic.
+
+
+## 2026-12-02 - Prepare fixed outbound IP for Brevo
+
+### Request
+
+Restore InkFig email-code delivery and prevent changing Lambda source IPs from triggering Brevo's IP block.
+
+### Changes
+
+- Created the isolated `inkfig-brevo-egress` network and reserved its fixed public IPv4. NAT creation waits for Brevo allowlisting.
+- Prepared opt-in SAM wiring for the user API Lambda. The running function keeps its current networking until cutover.
+
+### Repositories
+
+- `inkfig-user-system`: fixed egress templates and deployment checkpoint.
+
+### Files
+
+- `infrastructure/brevo-egress.yaml`: isolated VPC, subnets, reserved address, and optional NAT routing.
+- `template.yaml`: optional user API VPC attachment.
+- `docs/collaboration/tasks/INKFIG-BREVO-EGRESS-001.md`: production state and remaining procedure.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+Only the user API can opt in to the fixed egress. The proposed subnet security group permits outbound HTTPS and PostgreSQL, with no inbound rules. Brevo allowlisting requires account owner or Authorized IPs access.
+
+### Frontend
+
+No frontend changes
+
+### Verification
+
+- [passed] Network and application SAM template validation.
+- [passed] Network stack creation, reserved public IPv4, three subnets, and current API health.
+- [passed] SAM build, 151 user backend tests, and mypy across 125 source files.
+- [not run] Live Brevo delivery — fixed IPv4 authorization is pending.
+
+### Deployment
+
+Network is staged in eu-west-1. NAT and the API cutover are pending confirmation that Brevo has authorized the address.
+
+### Git
+
+- Branch: `fix/brevo-fixed-egress`
+- Commit: this entry accompanies the staged infrastructure.
+- Push: planned to the feature branch for recovery.
+
+### Notes
+
+The VPC uses two private subnets and one public NAT so Brevo sees one address. Both private subnets rely on the same NAT.
