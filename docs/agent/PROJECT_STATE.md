@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-07: [Admin directory profile pictures](../collaboration/tasks/INKFIG-ADMIN-AVATARS-001.md). Optional avatar URLs in the paginated management API. Deploy the identity API before the frontend.
+
 2026-11-30: [Production network fixes](../collaboration/tasks/INKFIG-NETWORK-HOTFIX-001.md) deployed from `b6ed4f3`. The browser diagnostic completed without failed requests. See the handoff for deployment and audit scope.
 
 

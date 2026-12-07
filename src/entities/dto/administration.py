@@ -9,6 +9,7 @@ class UserAdministrationResponse(BaseModel):
     full_name: str
     role: Role
     is_active: bool
+    avatar_url: str | None = None
 
 
 class UserAdministrationSummary(BaseModel):

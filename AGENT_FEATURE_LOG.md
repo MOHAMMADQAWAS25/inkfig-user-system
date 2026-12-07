@@ -3910,3 +3910,18 @@ AWS stacks `inkfig-brevo-egress` and `inkfig-user-system` were updated directly.
 ### Notes
 
 The temporary sandbox verification Lambda was removed. The reserved IP belongs to the network stack and must be retained while allowlisted.
+
+## 2026-12-07 - Profile pictures in User Management
+
+- Request: Show profile pictures in the admin user directory.
+- Changes: Read the existing avatar path within the paginated admin query. Return its public URL and render it with the existing avatar component and initial fallback.
+- Repositories: inkfig-user-system and inkfig-user-FE.
+- Files: Administration DTO, repository, route, pagination test, admin page, frontend API type and card styles. See task INKFIG-ADMIN-AVATARS-001.
+- API: Optional nullable avatar_url on the existing managed-user response.
+- Database: No migration required.
+- Permissions and scope: Existing admin authorization and listing filters remain in effect.
+- Frontend: Preserve the existing avatar slot and row layout.
+- Verification: Backend pagination coverage includes a stored avatar and missing avatars. Full checks run before publication.
+- Deployment: Identity API first, then frontend. The frontend handles older API responses without avatar_url.
+- Git: fix/admin-user-avatars targets main in both repositories.
+- Notes: Owner a7mad.ishaq.

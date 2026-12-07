@@ -6,15 +6,17 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.entities.dto.administration import UserAdministrationResponse, UserAdministrationSummary
 from src.entities.enums.role import Role
+from src.entities.repositories.profile_avatar import ProfileAvatarStorage
 from src.entities.enums.account_status import AccountStatus
 from src.infrastructure.db.postgres.models.user_profile import RefreshTokenModel, UserAccountModel, UserProfileModel, UserRoleModel
 
 
 class SqlAlchemyAdministrationRepository:
-    def __init__(self, session: AsyncSession) -> None: self._session = session
+    def __init__(self, session: AsyncSession, storage: ProfileAvatarStorage) -> None:
+        self._session, self._storage = session, storage
 
     def _statement(self) -> Select[Any]:
-        return select(UserAccountModel, UserProfileModel.full_name, UserRoleModel.role_code).join(UserProfileModel, UserProfileModel.user_id == UserAccountModel.user_id).join(UserRoleModel, UserRoleModel.user_id == UserAccountModel.user_id)
+        return select(UserAccountModel, UserProfileModel.full_name, UserRoleModel.role_code, UserProfileModel.avatar_object_path).join(UserProfileModel, UserProfileModel.user_id == UserAccountModel.user_id).join(UserRoleModel, UserRoleModel.user_id == UserAccountModel.user_id)
 
     def _filtered(self, query: str, role: Role | None, is_active: bool | None) -> Select[Any]:
         statement = self._statement()
@@ -62,7 +64,14 @@ class SqlAlchemyAdministrationRepository:
             await self._session.execute(update(UserAccountModel).where(UserAccountModel.user_id == user_id).values(token_version=UserAccountModel.token_version + 1))
         await self._session.execute(update(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id, RefreshTokenModel.revoked_at.is_(None)).values(revoked_at=now))
         await self._session.commit()
-
-    @staticmethod
-    def _to_response(account: UserAccountModel, full_name: str, role: str) -> UserAdministrationResponse:
-        return UserAdministrationResponse(user_id=account.user_id, email=account.email, full_name=full_name, role=Role(role), is_active=account.is_active)
+    def _to_response(
+        self, account: UserAccountModel, full_name: str, role: str, avatar_path: str | None
+    ) -> UserAdministrationResponse:
+        return UserAdministrationResponse(
+            user_id=account.user_id,
+            email=account.email,
+            full_name=full_name,
+            role=Role(role),
+            is_active=account.is_active,
+            avatar_url=self._storage.public_url(avatar_path) if avatar_path else None,
+        )

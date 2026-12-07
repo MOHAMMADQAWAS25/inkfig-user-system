@@ -16,6 +16,7 @@ from src.entities.enums.role import Role
 from src.infrastructure.config.settings import Settings, get_settings
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.db.postgres.models.user_profile import UserAccountModel, UserProfileModel, UserRoleModel
+from src.infrastructure.integrations.supabase_avatar_storage import SupabaseAvatarStorage
 from src.infrastructure.repositories.administration_repository import SqlAlchemyAdministrationRepository
 from src.interface.api.routes import administration, reports
 from src.interface.dependencies.authorization import Principal
@@ -43,10 +44,11 @@ async def test_user_filters_counts_and_pagination_execute_before_limit() -> None
                 # Keep alphabetic digits: SQLite's UUID affinity must not coerce IDs to integers.
                 user_id = UUID(f"abcdef00-0000-0000-0000-{index + 1:012x}")
                 session.add(UserAccountModel(user_id=user_id, email=f"artist{index}@example.com", password_hash="test-only", is_active=index >= 15, created_at=datetime(2026, 10, 1, tzinfo=timezone.utc)))
-                session.add(UserProfileModel(user_id=user_id, email=f"artist{index}@example.com", full_name="Special 50%_ Artist" if index == 32 else "Ordinary Artist", phone_number=f"059{index:07d}", gender="female", date_of_birth=date(2000, 1, 1)))
+                session.add(UserProfileModel(user_id=user_id, email=f"artist{index}@example.com", full_name="Special 50%_ Artist" if index == 32 else "Ordinary Artist", phone_number=f"059{index:07d}", gender="female", date_of_birth=date(2000, 1, 1), avatar_object_path="profiles/special photo.png" if index == 32 else None))
                 session.add(UserRoleModel(user_id=user_id, role_code="admin" if index == 32 else "user"))
             session.flush()
-            repository = SqlAlchemyAdministrationRepository(cast(AsyncSession, SessionAdapter(session)))
+            storage = SupabaseAvatarStorage('https://storage.example.com', 'test-only', 'profile-avatars')
+            repository = SqlAlchemyAdministrationRepository(cast(AsyncSession, SessionAdapter(session)), storage)
             service = AdministrationService(repository)
             first = await service.list_users(10, 0, "artist", Role.USER, True)
             second = await service.list_users(10, 10, "artist", Role.USER, True)
@@ -57,6 +59,8 @@ async def test_user_filters_counts_and_pagination_execute_before_limit() -> None
             assert first.summary.total == 33 and first.summary.active == 18 and first.summary.administrators == 1
             special = await service.list_users(10, 0, "  SPECIAL 50%_  ", Role.ADMIN, True)
             assert special.total == 1 and len(special.items) == 1
+            assert special.items[0].avatar_url == 'https://storage.example.com/storage/v1/object/public/profile-avatars/profiles/special%20photo.png'
+            assert all(user.avatar_url is None for user in first.items)
             literal = await service.list_users(10, 0, "%_", None, None)
             assert literal.total == 1 and literal.items[0].user_id == UUID("abcdef00-0000-0000-0000-000000000021")
             absent = await service.list_users(10, 0, "no such name", None, None)
