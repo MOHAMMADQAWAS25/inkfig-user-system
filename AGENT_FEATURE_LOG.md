@@ -4093,3 +4093,21 @@ See INKFIG-INPUT-LIMITS-001 for local checks and rollout status.
 ### Deployment and Git
 
 Branch fix/requested-input-limits. Production publication pending explicit approval for the database migration.
+
+## 2026-12-09 - Update report additional detail limits
+
+### Request and changes
+
+Preset artwork and user report reasons accept optional details up to 255 characters. Other requires 3 to 255 characters after whitespace normalization.
+
+### Repositories and files
+
+inkfig-user-system report request validation and migration. inkfig-user-FE report form, English and Arabic messages, and regression tests.
+
+### API, database and permissions
+
+Migration 20261209_026_adjust_report_detail_limits.sql validates new details and allows moderators to review historical reports. Report permissions and reviewer note limits are unchanged.
+
+### Verification and deployment
+
+Isolated PostgreSQL checks passed, including review of a historical report. See INKFIG-REPORT-DETAIL-LIMITS-001 for suite results. The migration and publication are pending approval.

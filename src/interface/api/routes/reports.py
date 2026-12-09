@@ -25,7 +25,7 @@ class CreateReportRequest(BaseModel):
     target_user_id: UUID
     target_work_id: UUID | None = None
     reason_code: ReasonCode
-    details: str | None = Field(default=None, max_length=2000)
+    details: str | None = Field(default=None, max_length=255)
 
     @model_validator(mode="after")
     def validate_target_and_details(self) -> "CreateReportRequest":
@@ -37,10 +37,8 @@ class CreateReportRequest(BaseModel):
             raise ValueError("This reason is only available for work reports.")
         if self.details is not None:
             self.details = " ".join(self.details.split()) or None
-            if self.details is not None and len(self.details) < 10:
-                raise ValueError("Report details must contain at least 10 characters.")
-        if self.reason_code == "other" and self.details is None:
-            raise ValueError("Additional details are required for Other reports.")
+        if self.reason_code == "other" and len(self.details or "") < 3:
+            raise ValueError("Other reports require 3 to 255 characters of additional details.")
         return self
 
 

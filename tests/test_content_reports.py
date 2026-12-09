@@ -35,7 +35,7 @@ def test_report_schema_keeps_an_auditable_moderation_queue() -> None:
 
 
 @pytest.mark.parametrize("target", ["user", "work"])
-@pytest.mark.parametrize("details", [None, "", "   \n  ", "short", "a     b"])
+@pytest.mark.parametrize("details", [None, "", "   \n  ", "ab", " a "])
 def test_other_requires_meaningful_details(target: Literal["user", "work"], details: str | None) -> None:
     with pytest.raises(ValidationError):
         CreateReportRequest(target_type=target, target_user_id=uuid4(),
@@ -49,15 +49,18 @@ def test_other_accepts_normalized_details_and_preserves_limits(target: Literal["
                                  target_work_id=uuid4() if target == "work" else None,
                                  reason_code="other", details="  Please   check\nthis account  ")
     assert report.details == "Please check this account"
-    assert len(CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 2000}).details or "") == 2000
+    assert len(CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 255}).details or "") == 255
     with pytest.raises(ValidationError):
-        CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 2001})
+        CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 256})
 
 
 @pytest.mark.parametrize("reason", ["impersonation", "harassment", "spam", "hate_speech"])
 def test_user_reasons_allow_optional_details(reason: str) -> None:
     report = CreateReportRequest.model_validate({"target_type": "user", "target_user_id": uuid4(), "reason_code": reason})
     assert report.details is None
+    assert CreateReportRequest.model_validate({**report.model_dump(), "details": " x "}).details == "x"
+    with pytest.raises(ValidationError):
+        CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 256})
 
 
 @pytest.mark.parametrize("reason", ["sexual_content", "violence", "copyright"])
