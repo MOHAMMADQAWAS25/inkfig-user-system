@@ -106,7 +106,8 @@ async def list_notifications(
             text(f"""
         select n.notification_id, n.event_type, n.actor_user_id,
                coalesce(p.full_name, 'InkFig artist') actor_name,
-               p.avatar_object_path, n.work_id, w.title work_title, n.created_at, n.read_at,
+               p.avatar_object_path, n.work_id, coalesce(n.work_title_snapshot, w.title) work_title,
+               n.created_at, n.read_at,
                n.exhibition_id,n.submission_id,n.exhibition_name,n.decision_reason
         from notifications n
         left join user_profiles p on p.user_id = n.actor_user_id

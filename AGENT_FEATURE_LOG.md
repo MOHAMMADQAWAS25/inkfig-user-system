@@ -4049,3 +4049,25 @@ Both Lambda APIs and the Cloudflare web application are active. Migrations ran b
 ### Notes
 
 Database-backed visibility applies to works with a recorded origin. Older works without a recorded origin retain their previous behavior.
+
+## 2026-12-09 - Notify owners after moderator artwork deletion
+
+### Request and changes
+
+Record a private notification with the deleted artwork title and the moderator's reason. Send the existing WebSocket invalidation to the artwork owner after commit. The localized inbox and toast show both details. Reports requires a moderator-written reason.
+
+### Repositories and files
+
+Main-system work repository, user-system notification migration and reader, and frontend reports, confirmation and notification components.
+
+### API, database and permissions
+
+The work_deleted event stores a title snapshot and the existing decision reason without a foreign key to the deleted work. Existing moderation permissions and recipient-scoped reads apply. Apply user-system migration 20261209_025_moderated_artwork_notifications.sql before enabling the writer.
+
+### Verification
+
+Pytest 151 passed. Mypy passed for 125 files. An isolated PostgreSQL fixture applied the migration and verified that the event survives artwork deletion and can be queried by its recipient.
+
+### Deployment and Git
+
+Branch fix/moderated-artwork-notification. Release order: user-system migration and API, frontend, then main-system writer. Push and production rollout pending explicit migration approval.
