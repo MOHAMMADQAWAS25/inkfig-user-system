@@ -51,13 +51,18 @@ class UnreadCount(BaseModel):
     unread_count: int
 
 
+VISIBLE_NOTIFICATION_SQL = """(n.event_type <> 'like' or n.work_id is null or exists(
+        select 1 from inkfig_internal.visible_works v where v.work_id=n.work_id
+    ))"""
+
+
 @router.get("/unread-count", response_model=UnreadCount)
 async def unread_count(
     principal: Annotated[Principal, Depends(require_permission("profile.read_own"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> UnreadCount:
     count = await session.scalar(text(
-        "select count(*) from notifications where recipient_user_id=:recipient and read_at is null"
+        f"select count(*) from notifications n where n.recipient_user_id=:recipient and n.read_at is null and {VISIBLE_NOTIFICATION_SQL}"
     ), {"recipient": principal.user_id})
     return UnreadCount(unread_count=int(count or 0))
 
@@ -98,7 +103,7 @@ async def list_notifications(
 ) -> NotificationFeed:
     rows = (
         await session.execute(
-            text("""
+            text(f"""
         select n.notification_id, n.event_type, n.actor_user_id,
                coalesce(p.full_name, 'InkFig artist') actor_name,
                p.avatar_object_path, n.work_id, w.title work_title, n.created_at, n.read_at,
@@ -106,7 +111,7 @@ async def list_notifications(
         from notifications n
         left join user_profiles p on p.user_id = n.actor_user_id
         left join works w on w.work_id = n.work_id
-        where n.recipient_user_id = :recipient
+        where n.recipient_user_id = :recipient and {VISIBLE_NOTIFICATION_SQL}
         order by n.created_at desc, n.notification_id desc limit :limit offset :cursor
     """),
             {"recipient": principal.user_id, "limit": limit + 1, "cursor": cursor},
@@ -114,7 +119,7 @@ async def list_notifications(
     ).mappings().all()
     unread = await session.scalar(
         text(
-            "select count(*) from notifications where recipient_user_id=:recipient and read_at is null"
+            f"select count(*) from notifications n where n.recipient_user_id=:recipient and n.read_at is null and {VISIBLE_NOTIFICATION_SQL}"
         ),
         {"recipient": principal.user_id},
     )

@@ -69,7 +69,7 @@ class SqlAlchemySocialProfileRepository:
                         (select count(*) from user_follows f join user_accounts fa on fa.user_id = f.followed_user_id
                          where f.follower_user_id = p.user_id and fa.account_status = 'active') as following_count,
                         (select count(*)
-                         from works w join work_likes l on l.work_id = w.work_id join user_accounts la on la.user_id = l.user_id
+                         from inkfig_internal.visible_works w join work_likes l on l.work_id = w.work_id join user_accounts la on la.user_id = l.user_id
                          where w.owner_user_id = p.user_id
                            and w.status = 'published' and la.account_status = 'active') as like_count,
                         exists (

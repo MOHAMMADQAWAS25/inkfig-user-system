@@ -160,7 +160,7 @@ async def create_report(request: CreateReportRequest, principal: Annotated[Princ
     if not target_exists:
         raise HTTPException(404, "The reported account is unavailable.")
     if request.target_type == "work":
-        work_exists = await session.scalar(text("select exists(select 1 from works where work_id=:work_id and owner_user_id=:owner_id and status='published')"), {"work_id": request.target_work_id, "owner_id": request.target_user_id})
+        work_exists = await session.scalar(text("select exists(select 1 from inkfig_internal.visible_works where work_id=:work_id and owner_user_id=:owner_id and status='published')"), {"work_id": request.target_work_id, "owner_id": request.target_user_id})
         if not work_exists:
             raise HTTPException(404, "The reported work is unavailable.")
     try:
@@ -200,7 +200,7 @@ async def list_reports(
                coalesce(reporter_account.reporting_blocked,false) reporter_reporting_blocked,
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
                coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title,
-               coalesce(w.status='published' and work_owner.account_status='active',false) target_work_available,
+               coalesce(visible.work_id is not null and work_owner.account_status='active',false) target_work_available,
                coalesce(w.status='published',false) target_work_published
         from content_reports r
         left join user_profiles reporter on reporter.user_id=r.reporter_user_id
@@ -208,6 +208,7 @@ async def list_reports(
         left join user_roles reporter_role on reporter_role.user_id=r.reporter_user_id
         left join user_profiles target on target.user_id=r.target_user_id
         left join works w on w.work_id=r.target_work_id
+        left join inkfig_internal.visible_works visible on visible.work_id=w.work_id
         left join user_accounts work_owner on work_owner.user_id=w.owner_user_id
         where (cast(:status as text) is null or r.status=cast(:status as text))
           and (cast(:reason as text) is null or r.reason_code=cast(:reason as text))

@@ -27,6 +27,8 @@ class SessionAdapter:
         self.session = session
 
     async def execute(self, *args: Any, **kwargs: Any) -> Any:
+        if args and "inkfig_internal.visible_works" in str(args[0]):
+            return self.session.execute(text(str(args[0]).replace("inkfig_internal.visible_works", "visible_works")), *args[1:], **kwargs)
         return self.session.execute(*args, **kwargs)
 
     async def scalar(self, *args: Any, **kwargs: Any) -> Any:
@@ -82,6 +84,7 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
                 "create table user_accounts (user_id text,reporting_blocked boolean,account_status text)",
                 "create table user_roles (user_id text,role_code text)",
                 "create table works (work_id text,title text,status text,owner_user_id text)",
+                "create view visible_works as select * from works where status = 'published'",
             ]:
                 session.execute(text(sql))
             ids = []
