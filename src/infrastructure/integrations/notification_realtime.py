@@ -42,7 +42,9 @@ async def _publish(
         await session.commit()
 
 
-async def publish_notifications_changed(session: AsyncSession, user_id: UUID) -> None:
+async def publish_notifications_changed(
+    session: AsyncSession, user_id: UUID, *, unread_only: bool = False
+) -> None:
     connection_ids = list(
         await session.scalars(
             select(WebSocketConnectionModel.connection_id).where(
@@ -50,7 +52,8 @@ async def publish_notifications_changed(session: AsyncSession, user_id: UUID) ->
             )
         )
     )
-    await _publish(session, connection_ids, "notifications.changed")
+    event_type = "notifications.unread-changed" if unread_only else "notifications.changed"
+    await _publish(session, connection_ids, event_type)
 
 
 async def publish_reports_changed(session: AsyncSession) -> None:

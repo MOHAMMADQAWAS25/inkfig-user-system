@@ -68,9 +68,7 @@ async def test_blocked_reporter_cannot_submit_either_report_type(target: str) ->
 @pytest.mark.parametrize("delivery_fails", [False, True])
 async def test_review_commits_before_live_event_and_survives_delivery_failure(monkeypatch: pytest.MonkeyPatch, delivery_fails: bool) -> None:
     session = AsyncMock(spec=AsyncSession)
-    result = MagicMock()
-    result.scalar_one_or_none.return_value = uuid4()
-    session.execute.return_value = result
+    session.scalar.return_value = "pending"
     async def deliver(_: AsyncSession) -> None:
         session.commit.assert_awaited_once()
         if delivery_fails:
@@ -86,9 +84,7 @@ async def test_review_commits_before_live_event_and_survives_delivery_failure(mo
 @pytest.mark.asyncio
 async def test_missing_report_never_commits_or_sends_event(monkeypatch: pytest.MonkeyPatch) -> None:
     session = AsyncMock(spec=AsyncSession)
-    result = MagicMock()
-    result.scalar_one_or_none.return_value = None
-    session.execute.return_value = result
+    session.scalar.return_value = None
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     with pytest.raises(HTTPException) as error:
@@ -142,7 +138,7 @@ async def test_admin_can_block_and_restore_reporter_without_deleting_reports(mon
     assert "delete" not in str(sql).lower()
     assert parameters == {"blocked": blocked, "actor": actor.user_id, "user_id": target}
     session.commit.assert_awaited_once()
-    publish.assert_awaited_once()
+    publish.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -220,3 +216,15 @@ async def test_missing_reporter_is_not_updated() -> None:
         await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True), principal(), cast(AsyncSession, session))
     assert error.value.status_code == 404
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_reviewing_a_resolved_report_does_not_refresh_badges(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.return_value = "reviewed"
+    publish = AsyncMock()
+    monkeypatch.setattr(reports, "publish_reports_changed", publish)
+    response = await reports.review_report(uuid4(), reports.ReviewReportRequest(status="dismissed"), principal(), cast(AsyncSession, session))
+    assert response.status_code == 204
+    session.commit.assert_awaited_once()
+    publish.assert_not_awaited()

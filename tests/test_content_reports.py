@@ -18,8 +18,8 @@ def test_report_endpoints_are_permission_gated_and_paginated() -> None:
     assert "limit: int = Query(25, ge=1, le=100)" in ROUTE
     assert "next_cursor" in ROUTE
     assert "You cannot report yourself or your own work" in ROUTE
-    assert "returning report_id" in ROUTE
-    assert "scalar_one_or_none()" in ROUTE
+    assert "select status from content_reports where report_id=:report_id for update" in ROUTE
+    assert "if previous_status is None:" in ROUTE
     assert ".rowcount" not in ROUTE
     assert "cast(:status as text) is null" in ROUTE
 

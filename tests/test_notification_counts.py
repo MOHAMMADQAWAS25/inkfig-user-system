@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.interface.api.routes import notifications
 from src.interface.api.routes.notifications import unread_count
 from src.interface.dependencies.authorization import Principal
 
@@ -29,3 +30,20 @@ def test_exhibition_notification_migration_preserves_social_upserts_and_history(
     assert "submission_approved" in sql and "withdrawal_rejected" in sql
     assert "on delete set null" in sql
     assert "delete from" not in sql.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("updated", [0, 2])
+async def test_mark_read_only_publishes_when_the_count_changes(monkeypatch: pytest.MonkeyPatch, updated: int) -> None:
+    session = AsyncMock(spec=AsyncSession)
+    session.execute.return_value = MagicMock(rowcount=updated)
+    member = MagicMock(user_id=uuid4())
+    publish = AsyncMock()
+    monkeypatch.setattr(notifications, "publish_notifications_changed", publish)
+    response = await notifications.mark_notifications_read(cast(Principal, member), cast(AsyncSession, session))
+    assert response.status_code == 204
+    session.commit.assert_awaited_once()
+    if updated:
+        publish.assert_awaited_once_with(session, member.user_id, unread_only=True)
+    else:
+        publish.assert_not_awaited()

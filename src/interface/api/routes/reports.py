@@ -122,7 +122,6 @@ async def restrict_reporter(
         where user_id=:user_id
     """), {"blocked": request.blocked, "actor": principal.user_id, "user_id": user_id})
     await session.commit()
-    await notify_report_managers(session)
     return Response(status_code=204)
 
 
@@ -219,9 +218,14 @@ async def list_reports(
 @router.patch("/{report_id}", status_code=204)
 async def review_report(report_id: UUID, request: ReviewReportRequest, principal: Annotated[Principal, Depends(require_permission("reports.manage"))], session: Annotated[AsyncSession, Depends(get_database_session)]) -> Response:
     notes = " ".join(request.notes.split()) if request.notes else None
-    result = await session.execute(text("update content_reports set status=:status,reviewer_user_id=:reviewer,reviewer_notes=:notes,reviewed_at=now() where report_id=:report_id returning report_id"), {"status": request.status, "reviewer": principal.user_id, "notes": notes, "report_id": report_id})
-    if result.scalar_one_or_none() is None:
+    previous_status = await session.scalar(
+        text("select status from content_reports where report_id=:report_id for update"),
+        {"report_id": report_id},
+    )
+    if previous_status is None:
         raise HTTPException(404, "Report not found.")
+    await session.execute(text("update content_reports set status=:status,reviewer_user_id=:reviewer,reviewer_notes=:notes,reviewed_at=now() where report_id=:report_id"), {"status": request.status, "reviewer": principal.user_id, "notes": notes, "report_id": report_id})
     await session.commit()
-    await notify_report_managers(session)
+    if previous_status == "pending":
+        await notify_report_managers(session)
     return Response(status_code=204)

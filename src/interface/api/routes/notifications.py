@@ -157,15 +157,17 @@ async def mark_notifications_read(
     principal: Annotated[Principal, Depends(require_permission("profile.read_own"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> Response:
-    await session.execute(
+    result = await session.execute(
         text(
             "update notifications set read_at=now() where recipient_user_id=:recipient and read_at is null"
         ),
         {"recipient": principal.user_id},
     )
     await session.commit()
+    if getattr(result, "rowcount", 0) <= 0:
+        return Response(status_code=204)
     try:
-        await publish_notifications_changed(session, principal.user_id)
+        await publish_notifications_changed(session, principal.user_id, unread_only=True)
     except Exception:
         await session.rollback()
         logging.getLogger(__name__).exception("Unread-count live delivery failed; read state remains saved")
