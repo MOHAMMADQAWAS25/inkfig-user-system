@@ -3925,3 +3925,66 @@ The temporary sandbox verification Lambda was removed. The reserved IP belongs t
 - Deployment: Identity API first, then frontend. The frontend handles older API responses without avatar_url.
 - Git: fix/admin-user-avatars targets main in both repositories.
 - Notes: Owner a7mad.ishaq.
+
+## 2026-12-09 - Gate exhibition artwork by approval and start time
+
+### Request
+
+Hide exhibition-uploaded artwork from public views until the submission is approved and the event has started.
+
+### Changes
+
+- Apply one visibility rule at read time in both backends.
+- Keep a pending deletion request separate from approval. Completed removal hides the artwork.
+- Keep owners and authorized reviewers able to preview pending and rejected submissions privately.
+- Preserve legacy uploads without a verified exhibition origin marker.
+
+### Repositories
+
+- `inkfig-main-system`: Database view, public queries and private preview.
+- `inkfig-user-system`: Profile likes, report targets and like notifications.
+- `inkfig-user-FE`: Private submission previews, copy and public cache refresh.
+
+### Files
+
+- `social_profile_repository.py` filters profile artwork like totals.
+- `notifications.py` and `reports.py` filter ordinary artwork references using the main database rule.
+- `docs/collaboration/tasks/INKFIG-EXHIBITION-VISIBILITY-001.md`: Release handoff.
+
+### API
+
+- `GET /api/v1/exhibitions/{exhibition_id}/submissions/{submission_id}/artwork` returns a private preview using `scope=mine` or `scope=manage`.
+- Public artwork endpoints retain response shapes while excluding ineligible artwork. Hidden direct detail returns 404. Submission lists add optional artwork availability and origin indicators for the web.
+
+### Database
+
+- Migration: `20261209_030_gate_exhibition_artwork_visibility.sql` in the main backend after migration 029.
+- Adds an internal access-restricted view over works, submissions, events and blocks. Existing indexes support the joins. No backfill or data deletion. Roll back dependent code before removing the view.
+
+### Permissions and scope
+
+- Main backend enforces `exhibitions.participate` for the owner and `exhibitions.manage` for reviewers. The preview is restricted to the requested exhibition and submission.
+
+### Frontend
+
+- Pending and rejected uploads have private previews, status and decision reasons. Public query caches refresh at start and during exhibition or tab visibility events.
+
+### Verification
+
+- [passed] python -m pytest -q (151 passed)
+- [passed] python -m mypy src tests
+- [passed] git diff --check
+
+### Deployment
+
+Apply main migrations 029 and 030, deploy both Lambda APIs, then deploy the Cloudflare web frontend. Production rollout is pending.
+
+### Git
+
+- Branch: `feature/exhibition-public-visibility`
+- Commit: `b15fa1f`
+- Push: successful
+
+### Notes
+
+Older work origin is retained as-is. This change governs application reads and does not revoke direct storage URLs.
