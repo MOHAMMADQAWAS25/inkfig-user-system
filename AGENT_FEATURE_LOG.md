@@ -4173,3 +4173,66 @@ Deploy the web frontend before the User backend so it recognizes the new read-st
 ### Notes
 
 See `docs/collaboration/tasks/INKFIG-WEBSOCKET-COUNTERS-001.md` for the exact request contract and release status.
+
+
+## 2026-12-09 - Deploy WebSocket counters and pending InkFig changes
+
+### Request
+
+Publish the verified pending web and backend changes and verify production.
+
+### Changes
+
+- Activated `inkfig-user-system-api` from `00750d9` using the existing live dependency package and a revision-checked update.
+- Kept the authenticated counters and notification toasts live while removing WebSocket-triggered list reloads.
+- Included the pending moderation notices, requested input limits, report detail validation, and exhibition participation permissions.
+
+### Repositories
+
+- `inkfig-user-FE` deployed to Cloudflare.
+- `inkfig-main-system` API deployed to AWS Lambda.
+- `inkfig-user-system` API deployed to AWS Lambda.
+
+### Files
+
+- `docs/collaboration/tasks/INKFIG-WEBSOCKET-COUNTERS-001.md` records the production verification and versions.
+
+### API
+
+No API changes in this deployment-only entry. The release activates the previously logged WebSocket and validation changes.
+
+### Database
+
+- Migration: `20261209_025_moderated_artwork_notifications.sql` adds a nullable title snapshot and extends the event constraint to `work_deleted`.
+- Migration: `20261209_026_adjust_report_detail_limits.sql` validates new or changed report details through a trigger while preserving existing reports.
+- Production migration ledger verified at 27/27. Code rollback uses the retained prior Lambda artifact.
+
+### Permissions and scope
+
+- Production verified 401 for anonymous pending reports, exhibition review counts, and unread notifications.
+- The exhibition participation migration removes the permission from elevated roles. The backend remains authoritative.
+
+### Frontend
+
+The production exhibition page loaded its first artwork batch once. A simulated exhibition signal caused zero extra artwork-list requests.
+
+### Verification
+
+- [passed] Production frontend bundle identity and the unread-only socket event handler.
+- [passed] Live Chrome request trace, 11 artwork cards.
+- [passed] Both API health checks, public feed, anonymous authorization checks, and final migration ledger checks.
+- [not run] Signed-in production socket test with real notifications. The earlier local Chrome trace used mocked events.
+
+### Deployment
+
+Deployed directly to Cloudflare and AWS. Applied four required SQL migrations before releasing the APIs. No environment-variable changes.
+
+### Git
+
+- Branch: `fix/websocket-counters-only`
+- Commit: `00750d9`
+- Push: successful for release source. The production deployment used direct provider tooling.
+
+### Notes
+
+This deployment used the three verified release checkouts. Local-only preview files and local configuration were outside this release.
