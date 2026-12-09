@@ -41,7 +41,7 @@ class UpdateBackupEmailRequest(BaseModel):
 
 
 class UpdateProfileSettingsRequest(BaseModel):
-    full_name: str = Field(min_length=2, max_length=120)
+    full_name: str = Field(min_length=3, max_length=60)
     phone_number: str = Field(min_length=10, max_length=10)
     gender: Gender
     date_of_birth: date

@@ -17,7 +17,7 @@ PHONE_PATTERN = re.compile(r"^[0-9]{10}$")
 
 class RegisterUserRequest(BaseModel):
     email: str = Field(min_length=1, max_length=254)
-    full_name: str = Field(min_length=2, max_length=120)
+    full_name: str = Field(min_length=3, max_length=60)
     phone_number: str = Field(min_length=7, max_length=24)
     gender: Gender
     date_of_birth: date
@@ -53,8 +53,8 @@ class RegisterUserRequest(BaseModel):
     @classmethod
     def validate_full_name(cls, value: str) -> str:
         normalized = " ".join(value.split())
-        if len(normalized) < 2:
-            raise ValueError("Full name is required.")
+        if not 3 <= len(normalized) <= 60:
+            raise ValueError("Full name must contain 3 to 60 characters.")
         return normalized
 
     @field_validator("date_of_birth")

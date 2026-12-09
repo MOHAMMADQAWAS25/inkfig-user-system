@@ -21,7 +21,10 @@ def service(
     return AdministrationService(SqlAlchemyAdministrationRepository(session, storage))
 
 @router.get("", response_model=UserAdministrationPage)
-async def list_users(app: Annotated[AdministrationService, Depends(service)], _: Annotated[Principal, Depends(require_permission("users.read"))], limit: int = Query(50, ge=1, le=100), cursor: int = Query(0, ge=0, le=100_000), query: str = Query("", max_length=200), role: Role | None = None, is_active: bool | None = None) -> UserAdministrationPage:
+async def list_users(app: Annotated[AdministrationService, Depends(service)], _: Annotated[Principal, Depends(require_permission("users.read"))], limit: int = Query(50, ge=1, le=100), cursor: int = Query(0, ge=0, le=100_000), query: str = Query("", max_length=60), role: Role | None = None, is_active: bool | None = None) -> UserAdministrationPage:
+    query = query.strip()
+    if query and len(query) < 3:
+        raise HTTPException(422, "Search query must contain 3 to 60 characters.")
     return await app.list_users(limit, cursor, query, role, is_active)
 
 @router.patch("/{user_id}/role", response_model=UserAdministrationResponse)

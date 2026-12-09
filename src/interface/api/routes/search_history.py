@@ -16,7 +16,7 @@ Database = Annotated[AsyncSession, Depends(get_database_session)]
 
 
 class SearchRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=500)
+    query: str = Field(min_length=3, max_length=60)
     artist_user_id: UUID | None = None
 
 
@@ -50,8 +50,8 @@ async def get_history(actor: Actor, session: Database) -> list[SearchEntry]:
 @router.post("", response_model=list[SearchEntry])
 async def record_search(request: SearchRequest, actor: Actor, session: Database) -> list[SearchEntry]:
     query = request.query.strip()
-    if not query:
-        raise HTTPException(422, "Search query cannot be empty.")
+    if len(query) < 3:
+        raise HTTPException(422, "Search query must contain 3 to 60 characters.")
     normalized = query.lower()
     await lock_user(session, actor.user_id)
     artist_name = None

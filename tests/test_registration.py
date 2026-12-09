@@ -381,3 +381,13 @@ async def test_registration_email_is_not_sent_during_hourly_lock() -> None:
 
     assert error.value.retry_after_seconds == 2400
     assert email_gateway.code == ""
+
+@pytest.mark.parametrize("name", ["ab", " a ", "a" * 61])
+def test_registration_rejects_names_outside_new_bounds(name: str) -> None:
+    with pytest.raises(ValidationError):
+        registration_request(full_name=name)
+
+
+def test_registration_accepts_name_boundaries() -> None:
+    assert registration_request(full_name="abc").full_name == "abc"
+    assert registration_request(full_name="a" * 60).full_name == "a" * 60

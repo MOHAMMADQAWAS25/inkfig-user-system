@@ -33,10 +33,13 @@ router = APIRouter(prefix="/profiles", tags=["social profiles"])
 @router.get("/search", response_model=ProfileSearchResponse)
 async def search_profiles(
     service: Annotated[SocialProfileService, Depends(get_social_profile_service)],
-    query: str = Query(min_length=1, max_length=120),
+    query: str = Query(min_length=3, max_length=60),
     limit: int = Query(8, ge=1, le=20),
     cursor: int = Query(0, ge=0, le=10_000),
 ) -> ProfileSearchResponse:
+    query = query.strip()
+    if len(query) < 3:
+        raise HTTPException(422, "Search query must contain 3 to 60 characters.")
     items, next_cursor = await service.search_profiles(query, limit, cursor)
     return ProfileSearchResponse(items=items, next_cursor=next_cursor)
 
