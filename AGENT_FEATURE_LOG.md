@@ -4111,3 +4111,9 @@ Migration 20261209_026_adjust_report_detail_limits.sql validates new details and
 ### Verification and deployment
 
 Isolated PostgreSQL checks passed, including review of a historical report. See INKFIG-REPORT-DETAIL-LIMITS-001 for suite results. The migration and publication are pending approval.
+
+## 2026-12-12 - Add the Explicit Content artwork report reason
+
+The artwork report flow and admin filters support explicit_content in English and Arabic. Existing reasons and historical sexual_content reports remain available in their existing contexts. Profile reports cannot use the new reason.
+
+Verification passed locally across the frontend and backend suites, the frontend build, and an isolated PostgreSQL migration test. Branch feature/explicit-artwork-report-reason. Release order: apply the user-system migration and deploy its API before releasing the frontend.

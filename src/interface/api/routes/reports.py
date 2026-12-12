@@ -16,7 +16,7 @@ from src.infrastructure.integrations.notification_realtime import (
 from src.interface.dependencies.authorization import Principal, require_permission
 
 router = APIRouter(prefix="/reports", tags=["reports"])
-ReasonCode = Literal["harassment", "hate_speech", "violence", "spam", "copyright", "impersonation", "other"]
+ReasonCode = Literal["harassment", "hate_speech", "explicit_content", "violence", "spam", "copyright", "impersonation", "other"]
 ReportStatus = Literal["pending", "reviewed", "dismissed", "actioned"]
 
 
@@ -178,7 +178,7 @@ async def list_reports(
     status: str | None = Query(default=None, pattern="^(pending|reviewed|dismissed|actioned)$"),
     limit: int = Query(25, ge=1, le=100), cursor: int = Query(0, ge=0, le=100_000),
     target_type: Literal["work", "user"] | None = None,
-    reason_code: str | None = Query(default=None, pattern="^(harassment|hate_speech|sexual_content|violence|spam|copyright|impersonation|other)$"),
+    reason_code: str | None = Query(default=None, pattern="^(harassment|hate_speech|sexual_content|explicit_content|violence|spam|copyright|impersonation|other)$"),
     sort: Literal["newest", "oldest"] = "newest",
 ) -> ReportPage:
     parameters = {"status": status, "reason": reason_code, "target_type": target_type, "limit": limit + 1, "cursor": cursor}

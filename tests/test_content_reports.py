@@ -63,7 +63,7 @@ def test_user_reasons_allow_optional_details(reason: str) -> None:
         CreateReportRequest.model_validate({**report.model_dump(), "details": "x" * 256})
 
 
-@pytest.mark.parametrize("reason", ["sexual_content", "violence", "copyright"])
+@pytest.mark.parametrize("reason", ["sexual_content", "explicit_content", "violence", "copyright"])
 def test_user_rejects_removed_or_post_only_reasons(reason: str) -> None:
     with pytest.raises(ValidationError):
         CreateReportRequest.model_validate({"target_type": "user", "target_user_id": uuid4(), "reason_code": reason})
@@ -73,5 +73,5 @@ def test_post_rejects_removed_reason_but_keeps_post_only_reasons() -> None:
     payload = {"target_type": "work", "target_user_id": uuid4(), "target_work_id": uuid4(), "reason_code": "sexual_content"}
     with pytest.raises(ValidationError):
         CreateReportRequest.model_validate(payload)
-    for reason in ("violence", "copyright"):
+    for reason in ("explicit_content", "violence", "copyright"):
         assert CreateReportRequest.model_validate({**payload, "reason_code": reason}).details is None
