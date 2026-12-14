@@ -59,10 +59,10 @@ async def register_user(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this phone number already exists.",
         ) from error
-    except EmailCodeRateLimitExceededError as error:
+    except (VerificationResendTooSoonError, EmailCodeRateLimitExceededError) as error:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Five verification codes were requested. Try again in one hour.",
+            detail="Wait before requesting another verification code.",
             headers={"Retry-After": str(error.retry_after_seconds)},
         ) from error
     except EmailDeliveryError as error:
@@ -106,12 +106,10 @@ async def resend_verification(
 ) -> ResendVerificationResponse:
     try:
         return await controller.resend_verification(request)
-    except VerificationResendTooSoonError as error:
-        raise HTTPException(status_code=429, detail="Wait before requesting another code.") from error
-    except EmailCodeRateLimitExceededError as error:
+    except (VerificationResendTooSoonError, EmailCodeRateLimitExceededError) as error:
         raise HTTPException(
             status_code=429,
-            detail="Five verification codes were requested. Try again in one hour.",
+            detail="Wait before requesting another verification code.",
             headers={"Retry-After": str(error.retry_after_seconds)},
         ) from error
     except VerificationNotFoundError as error:

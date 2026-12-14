@@ -4247,3 +4247,41 @@ SAM build from tracked sources and direct Lambda code updates in eu-west-1. Exis
 ### Notes
 
 The release commit skips CI to avoid duplicate deployments. Verify the remote main revision after pushing.
+
+## Rolling email code limit
+
+### Request
+Count email code sends in a rolling hour instead of accumulating them until the fifth send.
+
+### Changes
+Retain bounded send timestamps in PostgreSQL and calculate the next allowed send from the cooldown and oldest timestamp in the window.
+
+### Repositories
+User API and frontend.
+
+### Files
+Email-code limiter, migration, registration retry responses and verification countdown.
+
+### API
+Keep the existing response fields. Expose Retry-After for registration rate-limit responses.
+
+### Database
+Apply 20261214_028_roll_email_code_window.sql before deploying the User API.
+
+### Permissions and scope
+Keep separate sign-up and password-reset limits for each account email.
+
+### Frontend
+Show the server-provided countdown and remove the fixed one-hour message.
+
+### Verification
+See the task handoff.
+
+### Deployment
+Local only.
+
+### Git
+Branch fix/rolling-email-code-limit.
+
+### Notes
+[Task handoff](docs/collaboration/tasks/INKFIG-ROLLING-EMAIL-LIMIT-001.md).

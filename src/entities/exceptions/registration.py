@@ -33,6 +33,9 @@ class VerificationAttemptsExceededError(RegistrationError):
 class VerificationResendTooSoonError(RegistrationError):
     """A replacement code was requested before the cooldown elapsed."""
 
+    def __init__(self, retry_after_seconds: int) -> None:
+        self.retry_after_seconds = retry_after_seconds
+
 
 class VerificationNotFoundError(RegistrationError):
     """No pending verification challenge exists for the email."""

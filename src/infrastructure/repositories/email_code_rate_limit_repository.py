@@ -19,7 +19,7 @@ class SqlAlchemyEmailCodeRateLimitRepository:
         now: datetime,
         cooldown_seconds: int,
         max_sends: int,
-        block_seconds: int,
+        window_seconds: int,
     ) -> EmailCodeRateDecision:
         lock_key = f"{scope}:{identifier_hash}"
         await self._session.execute(
@@ -33,41 +33,40 @@ class SqlAlchemyEmailCodeRateLimitRepository:
             record = EmailCodeRateLimitModel(
                 scope=scope,
                 identifier_hash=identifier_hash,
-                send_count=0,
+                recent_send_times=[],
             )
             self._session.add(record)
 
-        if record.blocked_until is not None and record.blocked_until > now:
-            retry_after = ceil((record.blocked_until - now).total_seconds())
+        sends = record.recent_send_times
+        if record.last_sent_at is not None:
+            # Older releases recorded only the most recent send.
+            if not sends or record.last_sent_at > sends[-1]:
+                sends = [*sends, record.last_sent_at]
+        window = timedelta(seconds=window_seconds)
+        recent = [sent_at for sent_at in sends if sent_at > now - window]
+        cooldown = timedelta(seconds=cooldown_seconds)
+        next_send = max(now, sends[-1] + cooldown) if sends else now
+        if len(recent) >= max_sends:
+            next_send = max(next_send, recent[-max_sends] + window)
+        if next_send > now:
             await self._session.commit()
             return EmailCodeRateDecision(
                 allowed=False,
-                retry_after_seconds=retry_after,
-                hourly_limit_reached=True,
+                retry_after_seconds=ceil((next_send - now).total_seconds()),
+                hourly_limit_reached=len(recent) >= max_sends,
             )
 
-        if record.blocked_until is not None:
-            record.send_count = 0
-            record.blocked_until = None
-            record.last_sent_at = None
-
-        if record.last_sent_at is not None:
-            cooldown_until = record.last_sent_at + timedelta(seconds=cooldown_seconds)
-            if cooldown_until > now:
-                retry_after = ceil((cooldown_until - now).total_seconds())
-                await self._session.commit()
-                return EmailCodeRateDecision(
-                    allowed=False,
-                    retry_after_seconds=retry_after,
-                )
-
-        record.send_count += 1
+        recent.append(now)
+        record.recent_send_times = recent
         record.last_sent_at = now
-        hourly_limit_reached = record.send_count >= max_sends
+        # Preserve compatibility if the previous API version is restored.
+        record.send_count = len(recent)
+        hourly_limit_reached = len(recent) >= max_sends
+        window_opens = recent[0] + window if hourly_limit_reached else None
+        record.blocked_until = window_opens
         retry_after = cooldown_seconds
-        if hourly_limit_reached:
-            record.blocked_until = now + timedelta(seconds=block_seconds)
-            retry_after = block_seconds
+        if window_opens is not None:
+            retry_after = max(retry_after, ceil((window_opens - now).total_seconds()))
         await self._session.commit()
         return EmailCodeRateDecision(
             allowed=True,

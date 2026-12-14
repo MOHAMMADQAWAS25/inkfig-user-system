@@ -23,6 +23,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Retry-After"],
     )
     app.include_router(health_router)
     app.include_router(health_router, prefix=settings.api_prefix)

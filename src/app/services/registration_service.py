@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from math import ceil
 from uuid import UUID
 
 from src.entities.dto.email_code_rate_limit import EmailCodeRateDecision
@@ -172,8 +173,9 @@ class RegistrationService:
         if challenge is None:
             raise VerificationNotFoundError
         now = datetime.now(timezone.utc)
-        if challenge.sent_at + timedelta(seconds=self._resend_cooldown_seconds) > now:
-            raise VerificationResendTooSoonError
+        cooldown_until = challenge.sent_at + timedelta(seconds=self._resend_cooldown_seconds)
+        if cooldown_until > now:
+            raise VerificationResendTooSoonError(ceil((cooldown_until - now).total_seconds()))
         rate = await self._reserve_email_send(challenge.email)
         code = self._generate_code()
         verification = self._new_verification(challenge.user_id, code)
@@ -208,7 +210,7 @@ class RegistrationService:
         if not decision.allowed:
             if decision.hourly_limit_reached:
                 raise EmailCodeRateLimitExceededError(decision.retry_after_seconds)
-            raise VerificationResendTooSoonError
+            raise VerificationResendTooSoonError(decision.retry_after_seconds)
         return decision
 
     def _hash_identifier(self, email: str) -> str:

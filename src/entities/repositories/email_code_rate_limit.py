@@ -12,5 +12,5 @@ class EmailCodeRateLimitRepository(Protocol):
         now: datetime,
         cooldown_seconds: int,
         max_sends: int,
-        block_seconds: int,
+        window_seconds: int,
     ) -> EmailCodeRateDecision: ...
