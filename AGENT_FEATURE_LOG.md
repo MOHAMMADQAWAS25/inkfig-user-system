@@ -4467,3 +4467,72 @@ Released the user service directly to AWS, applied only user migration 029 and p
 ### Notes
 
 The main service and Flutter are unchanged.
+
+
+## 2026-12-15 - Administrator profile editing
+
+### Request
+
+Let Admin and System Administrator edit user details from System Administration.
+
+### Changes
+
+- Added a dedicated grant, a restricted profile read and update, and a pencil action beside eligible users.
+- The directory still excludes private profile fields. Email, backup email, credentials, roles, account status and self-service editing are unchanged.
+
+### Repositories
+
+- `inkfig-user-system` provides the permission, access checks and profile operations.
+- `inkfig-user-FE` provides the directory action and localized dialog.
+
+### Files
+
+- `migrations/20261215_030_admin_edit_user_profile.sql` adds the grant and both mappings.
+- `src/interface/api/routes/administration.py` and `src/entities/dto/administration.py` restrict which fields may be read or written.
+- `src/app/services/administration_service.py`, `src/entities/repositories/administration.py` and `src/infrastructure/repositories/administration_repository.py` enforce current permissions and role scope.
+- `tests/test_admin_profile_edit.py` covers access, validation and updates.
+- `src/features/admin/AdminUsersPage.tsx`, `src/features/admin/ManagedProfileDialog.tsx`, `src/features/admin/managedProfile.css` and `src/features/admin/administrationApi.ts` add the action, form, styles and API calls.
+- `src/i18n/resources.ts` and `tests/admin-user-pagination.test.tsx` add translations and regression coverage.
+- `docs/agent/` and `docs/collaboration/tasks/INKFIG-ADMIN-PROFILE-EDIT-030.md` record the contract in both repositories.
+
+### API
+
+- `GET /api/v1/admin/users/{user_id}/profile` returns only the editable fields on demand. Successful responses use private, no-store caching.
+- `PUT /api/v1/admin/users/{user_id}/profile` validates full_name, phone_number, gender and date_of_birth with existing profile rules. Returns the saved fields. Authentication and permission checks apply to both routes. Errors include 401 for anonymous access, 403 for denied scope, 404 for a missing account, 409 for a duplicate phone and 422 for invalid fields.
+
+### Database
+
+- Migration: `20261215_030_admin_edit_user_profile.sql`
+- Inserts the permission and two role mappings idempotently using existing constraints. No schema, index, foreign key, default or profile data changes. Rollback can revoke the two grants first and retire the permission after removing consumers.
+
+### Permissions and scope
+
+- Directory requires `users.read`. The backend validates `users.profile.edit`, active actor, current role and target hierarchy when opening and saving. Admin can edit viewer, user and supervisor accounts. System Administrator can edit other accounts. Self edits remain in Settings. No company or location scope applies.
+
+### Frontend
+
+- `/en/admin/users` and `/ar/admin/users` show a pencil action on eligible rows. The responsive dialog loads on demand, supports retry and field validation, retains failed drafts, and refreshes the directory with a success message after saving. Search, pagination and empty states remain unchanged.
+
+### Verification
+
+- [passed] mypy src tests and pytest with 176 tests
+- [passed] Isolated PostgreSQL migration replay, profile update and duplicate phone rollback
+- [passed] npm.cmd test with 126 Node and 620 Vitest tests, and production build
+- [passed] Chrome fixture checks for English and Arabic at seven widths each
+- [passed] SAM validation, build and packaging, production stack update and both health checks, anonymous rejection, migration ledger and exact two role grants
+- [passed] Cloudflare production bundle, home and exhibition checks in both languages and anonymous directory redirect
+- [not run] Editing an actual production account to avoid changing user data
+
+### Deployment
+
+- Released the user backend directly to AWS, applied user migration 030 and released the web frontend directly to Cloudflare. No environment changes or main service release needed.
+
+### Git
+
+- Branch: `feat/admin-profile-edit-1215` to `main`
+- Commit: `7b530a9`
+- Push: successful
+
+### Notes
+
+Existing sessions may require a new sign-in to see the grant. The web build retains a large chunk warning.
