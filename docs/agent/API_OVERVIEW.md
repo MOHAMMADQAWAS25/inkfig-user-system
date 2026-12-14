@@ -1,5 +1,7 @@
 # User API overview
 
+2026-12-14 — POST /api/v1/reports and GET /api/v1/reports/eligibility require explicit reports.create and a current active account with the role grant. Both administrator roles receive 403.
+
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - `POST /api/v1/profiles/avatar-uploads` returns the private PUT grant in R2 mode. `POST /api/v1/profiles/avatar-uploads/complete` validates the owner path and image before serving the public avatar. JPEG, PNG and WebP up to 2 MB.
 Base configuration: https://user-api.inkfig-hu.com/api/v1.
 [Routes/controllers](../../src/interface/api), [DTOs](../../src/entities/dto),

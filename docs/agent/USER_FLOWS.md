@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-14 — Users and supervisors can submit reports subject to existing restrictions. Admin and system administrator review and resolve them. Reload the web client to drop old cached administrator filing controls.
+
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - Route avatars, profile references, notifications, administration and scheduled cleanup through the selected provider. Validate staged avatar bytes before publication. Purge replaced public objects.
 Updated: 2026-11-15. [Contracts](API_OVERVIEW.md); service/controller source is authoritative.
 

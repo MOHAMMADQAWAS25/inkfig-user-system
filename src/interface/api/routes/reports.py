@@ -87,14 +87,31 @@ class ReportingRestriction(BaseModel):
     blocked: bool
 
 
+async def _reporting_blocked(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> bool:
+    # Recheck the current grant on the existing account read. A user can be
+    # promoted while a previously issued user or supervisor token is valid.
+    query = """
+        select ua.reporting_blocked
+        from user_accounts ua
+        join user_roles ur on ur.user_id = ua.user_id
+        join role_permissions rp on rp.role_code = ur.role_code
+        where ua.user_id = :user_id and ua.account_status = 'active'
+          and rp.permission_code = 'reports.create'
+    """
+    if lock:
+        query += " for update of ua, ur"
+    blocked = await session.scalar(text(query), {"user_id": user_id})
+    if blocked is None:
+        raise HTTPException(403, "You do not have permission to perform this action.")
+    return bool(blocked)
+
+
 @router.get("/eligibility", response_model=ReportingEligibility)
 async def reporting_eligibility(
     principal: Annotated[Principal, Depends(require_permission("reports.create"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> ReportingEligibility:
-    blocked = await session.scalar(text("select reporting_blocked from user_accounts where user_id=:user_id"), {"user_id": principal.user_id})
-    if blocked is None:
-        raise HTTPException(404, "Account not found.")
+    blocked = await _reporting_blocked(session, principal.user_id)
     return ReportingEligibility(allowed=not blocked)
 
 
@@ -147,9 +164,7 @@ async def notify_report_managers(session: AsyncSession) -> None:
 @router.post("", status_code=204)
 async def create_report(request: CreateReportRequest, principal: Annotated[Principal, Depends(require_permission("reports.create"))], session: Annotated[AsyncSession, Depends(get_database_session)]) -> Response:
     # Serialize against admin restrictions so an already-blocked user cannot race a submission.
-    blocked = await session.scalar(text("select reporting_blocked from user_accounts where user_id=:user_id for update"), {"user_id": principal.user_id})
-    if blocked is None:
-        raise HTTPException(404, "Account not found.")
+    blocked = await _reporting_blocked(session, principal.user_id, lock=True)
     if blocked:
         raise HTTPException(403, "Your reporting privileges have been blocked by an administrator.")
     if request.target_user_id == principal.user_id:

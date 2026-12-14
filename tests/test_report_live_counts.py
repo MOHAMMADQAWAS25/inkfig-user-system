@@ -16,7 +16,60 @@ from src.interface.dependencies.authorization import Principal
 
 
 def principal() -> Principal:
-    return Principal(uuid4(), Role.ADMIN, frozenset({"reports.manage", "reports.create"}))
+    return Principal(uuid4(), Role.ADMIN, frozenset({"reports.manage"}))
+
+
+def reporter() -> Principal:
+    return Principal(uuid4(), Role.USER, frozenset({"reports.create"}))
+
+
+@pytest.mark.parametrize("role", ["admin", "system_administrator"])
+@pytest.mark.parametrize("stale", [False, True])
+def test_admin_can_manage_but_never_file_reports(role: str, stale: bool) -> None:
+    app = FastAPI()
+    app.include_router(reports.router)
+    settings = Settings(jwt_secret="test-only-report-role-permission-key")
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.return_value = 0
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_database_session] = lambda: session
+    permissions = ["reports.manage"]
+    if role == "system_administrator":
+        permissions.append("system.manage")
+    if stale:
+        permissions.append("reports.create")
+    token = jwt.encode({"sub": str(uuid4()), "role": role, "permissions": permissions,
+                        "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+    with TestClient(app) as client:
+        client.cookies.set("inkfig_access", token)
+        assert client.get("/reports/eligibility").status_code == 403
+        for target in ("user", "work"):
+            payload = {"target_type": target, "target_user_id": str(uuid4()), "reason_code": "spam"}
+            if target == "work":
+                payload["target_work_id"] = str(uuid4())
+            assert client.post("/reports", json=payload).status_code == 403
+        session.scalar.assert_not_awaited()
+        session.execute.assert_not_awaited()
+        session.commit.assert_not_awaited()
+        assert client.get("/reports/pending-count").status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", [Role.USER, Role.SUPERVISOR])
+async def test_current_role_grant_required_even_with_older_token(role: Role) -> None:
+    actor = Principal(uuid4(), role, frozenset({"reports.create"}))
+    session = AsyncMock(spec=AsyncSession)
+    request = reports.CreateReportRequest(target_type="user", target_user_id=uuid4(), reason_code="spam")
+    session.scalar.return_value = None
+    with pytest.raises(HTTPException) as denied:
+        await reports.create_report(request, actor, session)
+    assert denied.value.status_code == 403
+    query = str(session.scalar.call_args.args[0])
+    assert "role_permissions" in query and "reports.create" in query
+    session.execute.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    session.scalar.return_value = False
+    assert (await reports.reporting_eligibility(actor, session)).allowed
 
 
 @pytest.mark.asyncio
@@ -57,7 +110,7 @@ async def test_blocked_reporter_cannot_submit_either_report_type(target: str) ->
     session.scalar.return_value = True
     request = reports.CreateReportRequest.model_validate({"target_type": target, "target_user_id": uuid4(), "target_work_id": uuid4() if target == "work" else None, "reason_code": "spam"})
     with pytest.raises(HTTPException) as error:
-        await reports.create_report(request, principal(), cast(AsyncSession, session))
+        await reports.create_report(request, reporter(), cast(AsyncSession, session))
     assert error.value.status_code == 403
     assert "for update" in str(session.scalar.call_args.args[0])
     session.execute.assert_not_awaited()
@@ -107,7 +160,7 @@ async def test_allowed_creation_event_follows_commit(monkeypatch: pytest.MonkeyP
     publish = AsyncMock(side_effect=deliver)
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     request = reports.CreateReportRequest(target_type="user", target_user_id=uuid4(), reason_code="spam")
-    response = await reports.create_report(request, principal(), cast(AsyncSession, session))
+    response = await reports.create_report(request, reporter(), cast(AsyncSession, session))
     assert response.status_code == 204
     publish.assert_awaited_once()
 
@@ -117,7 +170,7 @@ async def test_allowed_creation_event_follows_commit(monkeypatch: pytest.MonkeyP
 async def test_eligibility_is_owner_scoped(blocked: bool) -> None:
     session = AsyncMock(spec=AsyncSession)
     session.scalar.return_value = blocked
-    actor = principal()
+    actor = reporter()
     result = await reports.reporting_eligibility(actor, cast(AsyncSession, session))
     assert result.allowed is not blocked
     assert session.scalar.call_args.args[1] == {"user_id": actor.user_id}
@@ -167,7 +220,7 @@ async def test_duplicate_report_still_returns_conflict(monkeypatch: pytest.Monke
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     with pytest.raises(HTTPException) as error:
-        await reports.create_report(reports.CreateReportRequest(target_type="user", target_user_id=uuid4(), reason_code="spam"), principal(), cast(AsyncSession, session))
+        await reports.create_report(reports.CreateReportRequest(target_type="user", target_user_id=uuid4(), reason_code="spam"), reporter(), cast(AsyncSession, session))
     assert error.value.status_code == 409
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
@@ -187,7 +240,8 @@ def test_reporting_restriction_and_eligibility_endpoints_enforce_permissions(end
     session.execute.return_value = result
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session
-    token = jwt.encode({"sub": str(uuid4()), "role": "admin", "permissions": [permission] if authorized else [], "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+    role = "user" if endpoint == "eligibility" else "admin"
+    token = jwt.encode({"sub": str(uuid4()), "role": role, "permissions": [permission] if authorized else [], "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
     with TestClient(app) as client:
         client.cookies.set("inkfig_access", token)
         if endpoint == "eligibility":

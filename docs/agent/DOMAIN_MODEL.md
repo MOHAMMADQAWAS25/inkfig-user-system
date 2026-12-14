@@ -1,5 +1,7 @@
 # Identity and community domain model
 
+2026-12-14 — User migration 029 removes only the admin and system_administrator reports.create grants. User and supervisor retain filing rights. Existing reports and restrictions remain.
+
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - No migration required in this repository. Keep existing avatar keys. Main backend coordinates the manual reference switch.
 Updated: 2026-11-15. Models/migrations are source of exact columns/FKs:
 [models](../../src/infrastructure/db/postgres/models),
