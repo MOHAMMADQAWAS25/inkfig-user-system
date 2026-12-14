@@ -1,5 +1,7 @@
 # User API overview
 
+2026-12-15 — GET and PUT /api/v1/admin/users/{user_id}/profile require users.profile.edit. Both return only full_name, phone_number, gender and date_of_birth with private no-store caching. PUT requires all four fields.
+
 2026-12-14 — POST /api/v1/reports and GET /api/v1/reports/eligibility require explicit reports.create and a current active account with the role grant. Both administrator roles receive 403.
 
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - `POST /api/v1/profiles/avatar-uploads` returns the private PUT grant in R2 mode. `POST /api/v1/profiles/avatar-uploads/complete` validates the owner path and image before serving the public avatar. JPEG, PNG and WebP up to 2 MB.

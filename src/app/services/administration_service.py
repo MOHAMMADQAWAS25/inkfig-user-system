@@ -19,6 +19,16 @@ class AdministrationService:
         summary = await self._repository.summary()
         return UserAdministrationPage(items=users[:limit], next_cursor=cursor + limit if len(users) > limit else None, total=total, summary=summary)
 
+    async def authorize_profile_edit(self, actor_id: UUID, actor_role: Role, target_id: UUID) -> None:
+        if actor_id == target_id or actor_role not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR):
+            raise AdministrationDeniedError
+        if await self._repository.profile_editor_role(actor_id) != actor_role:
+            raise AdministrationDeniedError
+        target = await self._repository.get_user(target_id, lock_role=True)
+        if target is None:
+            raise ManagedUserNotFoundError
+        self._assert_can_manage(actor_id, actor_role, target)
+
     async def change_role(self, actor_id: UUID, actor_role: Role, target_id: UUID, role: Role) -> UserAdministrationResponse:
         target = await self._required_target(target_id)
         self._assert_can_manage(actor_id, actor_role, target, role)

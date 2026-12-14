@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-15 — Admins can edit lower-ranked accounts. System administrators can edit other accounts. A duplicate phone returns 409 and keeps the draft. A successful save refreshes the directory and displays confirmation.
+
 2026-12-14 — Users and supervisors can submit reports subject to existing restrictions. Admin and system administrator review and resolve them. Reload the web client to drop old cached administrator filing controls.
 
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - Route avatars, profile references, notifications, administration and scheduled cleanup through the selected provider. Validate staged avatar bytes before publication. Purge replaced public objects.

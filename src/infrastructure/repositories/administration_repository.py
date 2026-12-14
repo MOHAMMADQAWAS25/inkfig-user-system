@@ -8,7 +8,7 @@ from src.entities.dto.administration import UserAdministrationResponse, UserAdmi
 from src.entities.enums.role import Role
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
 from src.entities.enums.account_status import AccountStatus
-from src.infrastructure.db.postgres.models.user_profile import RefreshTokenModel, UserAccountModel, UserProfileModel, UserRoleModel
+from src.infrastructure.db.postgres.models.user_profile import RefreshTokenModel, RolePermissionModel, UserAccountModel, UserProfileModel, UserRoleModel
 
 
 class SqlAlchemyAdministrationRepository:
@@ -45,8 +45,26 @@ class SqlAlchemyAdministrationRepository:
         ).select_from(accounts))).mappings().one()
         return UserAdministrationSummary(**row)
 
-    async def get_user(self, user_id: UUID) -> UserAdministrationResponse | None:
-        row = (await self._session.execute(self._statement().where(UserAccountModel.user_id == user_id))).first()
+    async def profile_editor_role(self, actor_id: UUID) -> Role | None:
+        # Keep the actor's current role, grant and active status stable until save.
+        role = await self._session.scalar(
+            select(UserRoleModel.role_code)
+            .join(UserAccountModel, UserAccountModel.user_id == UserRoleModel.user_id)
+            .join(RolePermissionModel, RolePermissionModel.role_code == UserRoleModel.role_code)
+            .where(
+                UserRoleModel.user_id == actor_id,
+                UserAccountModel.account_status == AccountStatus.ACTIVE.value,
+                RolePermissionModel.permission_code == "users.profile.edit",
+            )
+            .with_for_update(read=True)
+        )
+        return Role(role) if role else None
+
+    async def get_user(self, user_id: UUID, *, lock_role: bool = False) -> UserAdministrationResponse | None:
+        statement = self._statement().where(UserAccountModel.user_id == user_id)
+        if lock_role:
+            statement = statement.with_for_update(read=True, of=UserRoleModel)
+        row = (await self._session.execute(statement)).first()
         return None if row is None else self._to_response(*row)
 
     async def set_role(self, user_id: UUID, role: Role, actor_id: UUID) -> None:

@@ -1,6 +1,20 @@
+from datetime import date
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from src.entities.dto.settings import UpdateProfileSettingsRequest
+from src.entities.enums.gender import Gender
 from src.entities.enums.role import Role
+
+
+class ManagedProfileUpdate(UpdateProfileSettingsRequest):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ManagedProfile(BaseModel):
+    full_name: str
+    phone_number: str
+    gender: Gender
+    date_of_birth: date
 
 
 class UserAdministrationResponse(BaseModel):

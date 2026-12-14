@@ -1,6 +1,10 @@
 from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from src.app.services.settings_service import SettingsService
+from src.entities.dto.administration import ManagedProfile, ManagedProfileUpdate
+from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError, ProfileNotFoundError
+from src.interface.dependencies.settings import get_settings_service
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.app.services.administration_service import AdministrationDeniedError, AdministrationService, ManagedUserNotFoundError
 from src.entities.dto.administration import ChangeRoleRequest, ChangeStatusRequest, UserAdministrationPage, UserAdministrationResponse
@@ -26,6 +30,49 @@ async def list_users(app: Annotated[AdministrationService, Depends(service)], _:
     if query and len(query) < 3:
         raise HTTPException(422, "Search query must contain 3 to 60 characters.")
     return await app.list_users(limit, cursor, query, role, is_active)
+
+async def editable_profile_id(
+    user_id: UUID,
+    actor: Annotated[Principal, Depends(require_permission("users.profile.edit"))],
+    app: Annotated[AdministrationService, Depends(service)],
+    response: Response,
+) -> UUID:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        await app.authorize_profile_edit(actor.user_id, actor.role, user_id)
+    except ManagedUserNotFoundError as error:
+        raise HTTPException(404, "User not found.") from error
+    except AdministrationDeniedError as error:
+        raise HTTPException(403, "You cannot edit this profile.") from error
+    return user_id
+
+
+@router.get("/{user_id}/profile")
+async def get_managed_profile(
+    target: Annotated[UUID, Depends(editable_profile_id)],
+    profiles: Annotated[SettingsService, Depends(get_settings_service)],
+) -> ManagedProfile:
+    try:
+        profile = await profiles.get_profile(target)
+    except ProfileNotFoundError as error:
+        raise HTTPException(404, "Profile not found.") from error
+    return ManagedProfile.model_validate(profile, from_attributes=True)
+
+
+@router.put("/{user_id}/profile")
+async def update_managed_profile(
+    request: ManagedProfileUpdate,
+    target: Annotated[UUID, Depends(editable_profile_id)],
+    profiles: Annotated[SettingsService, Depends(get_settings_service)],
+) -> ManagedProfile:
+    try:
+        profile = await profiles.update_profile(target, request)
+    except ProfileNotFoundError as error:
+        raise HTTPException(404, "Profile not found.") from error
+    except PhoneNumberAlreadyExistsError as error:
+        raise HTTPException(409, "An account with this phone number already exists.") from error
+    return ManagedProfile.model_validate(profile, from_attributes=True)
+
 
 @router.patch("/{user_id}/role", response_model=UserAdministrationResponse)
 async def change_role(user_id: UUID, request: ChangeRoleRequest, app: Annotated[AdministrationService, Depends(service)], actor: Annotated[Principal, Depends(require_permission("users.role.manage"))]) -> UserAdministrationResponse:

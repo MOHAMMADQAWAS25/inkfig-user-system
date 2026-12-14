@@ -1,5 +1,7 @@
 # Identity and community domain model
 
+2026-12-15 — User migration 030 grants users.profile.edit to admin and system_administrator. No extra profile columns, directory fields or account security changes.
+
 2026-12-14 — User migration 029 removes only the admin and system_administrator reports.create grants. User and supervisor retain filing rights. Existing reports and restrictions remain.
 
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - No migration required in this repository. Keep existing avatar keys. Main backend coordinates the manual reference switch.

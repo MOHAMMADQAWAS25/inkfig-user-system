@@ -1,5 +1,7 @@
 # User-system decisions
 
+2026-12-15 — Reuse Settings validation and persistence. The server checks the active actor and grant from PostgreSQL, holds shared role locks and applies the existing account hierarchy before either operation.
+
 2026-12-14 — Keep report filing separate from report management. The system.manage override excludes reports.create. Deny old admin tokens and recheck the live role grant for promotions.
 
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - Preserve mixed legacy storage by default. Enable the R2 setting only after verified copy and before public R2 retirement.

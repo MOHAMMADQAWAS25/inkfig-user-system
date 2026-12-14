@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-15 — INKFIG-ADMIN-PROFILE-EDIT-030. Managed profile editing for administrators. Newly granted permissions appear after a fresh sign-in.
+
 2026-12-14 — INKFIG-ADMIN-REPORT-ACCESS-029. Administrator roles can manage reports but cannot file them. See the task handoff for migration and verification.
 
 2026-12-14 [R2 activation](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) supersedes preparation below. Both stacks live on R2 with schema 043. Legacy public copies remain accessible pending approval. Writes resumed. Use R2-compatible rollback only.
