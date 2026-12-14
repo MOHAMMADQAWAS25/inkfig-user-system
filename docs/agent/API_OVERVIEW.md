@@ -1,4 +1,6 @@
 # User API overview
+
+2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - `POST /api/v1/profiles/avatar-uploads` returns the private PUT grant in R2 mode. `POST /api/v1/profiles/avatar-uploads/complete` validates the owner path and image before serving the public avatar. JPEG, PNG and WebP up to 2 MB.
 Base configuration: https://user-api.inkfig-hu.com/api/v1.
 [Routes/controllers](../../src/interface/api), [DTOs](../../src/entities/dto),
 [repositories](../../src/infrastructure/repositories) are authoritative, not this summary.

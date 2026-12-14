@@ -1,4 +1,6 @@
 # User-system decisions
+
+2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - Preserve mixed legacy storage by default. Enable the R2 setting only after verified copy and before public R2 retirement.
 Updated: 2026-11-15. Approval references are owner instructions in this project/session;
 source and cited feature docs specify current behavior.
 
