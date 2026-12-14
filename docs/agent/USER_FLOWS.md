@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). Admins manage subordinate accounts. System administrators manage other accounts. Public restriction prevents new posts and pending approval, keeps published posts and permits rejection. Exhibition restriction covers retained and replacement media retries.
+
 2026-12-15 — Admins can edit lower-ranked accounts. System administrators can edit other accounts. A duplicate phone returns 409 and keeps the draft. A successful save refreshes the directory and displays confirmation.
 
 2026-12-14 — Users and supervisors can submit reports subject to existing restrictions. Admin and system administrator review and resolve them. Reload the web client to drop old cached administrator filing controls.

@@ -1,5 +1,7 @@
 # User API overview
 
+2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). User GET/PUT /admin/users/{id}/restrictions uses users.status.manage. PUT changes publishing or participation with blocked boolean. Main GET /exhibitions/participant-blocks/{id} returns paginated exhibition choices and existing single-event reasons for administrators.
+
 2026-12-15 — GET and PUT /api/v1/admin/users/{user_id}/profile require users.profile.edit. Both return only full_name, phone_number, gender and date_of_birth with private no-store caching. PUT requires all four fields.
 
 2026-12-14 — POST /api/v1/reports and GET /api/v1/reports/eligibility require explicit reports.create and a current active account with the role grant. Both administrator roles receive 403.

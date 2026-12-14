@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
 from uuid import UUID
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.sql import Select
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.entities.dto.administration import UserAdministrationResponse, UserAdministrationSummary
+from src.entities.dto.administration import SetRestriction, UserRestrictions, UserAdministrationResponse, UserAdministrationSummary
 from src.entities.enums.role import Role
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
 from src.entities.enums.account_status import AccountStatus
@@ -46,6 +46,12 @@ class SqlAlchemyAdministrationRepository:
         return UserAdministrationSummary(**row)
 
     async def profile_editor_role(self, actor_id: UUID) -> Role | None:
+        return await self._manager_role(actor_id, "users.profile.edit")
+
+    async def status_manager_role(self, actor_id: UUID) -> Role | None:
+        return await self._manager_role(actor_id, "users.status.manage")
+
+    async def _manager_role(self, actor_id: UUID, permission: str) -> Role | None:
         # Keep the actor's current role, grant and active status stable until save.
         role = await self._session.scalar(
             select(UserRoleModel.role_code)
@@ -54,7 +60,8 @@ class SqlAlchemyAdministrationRepository:
             .where(
                 UserRoleModel.user_id == actor_id,
                 UserAccountModel.account_status == AccountStatus.ACTIVE.value,
-                RolePermissionModel.permission_code == "users.profile.edit",
+                UserAccountModel.is_active.is_(True),
+                RolePermissionModel.permission_code == permission,
             )
             .with_for_update(read=True)
         )
@@ -66,6 +73,26 @@ class SqlAlchemyAdministrationRepository:
             statement = statement.with_for_update(read=True, of=UserRoleModel)
         row = (await self._session.execute(statement)).first()
         return None if row is None else self._to_response(*row)
+
+    async def restrictions(self, user_id: UUID) -> UserRestrictions:
+        row = (await self._session.execute(text("""
+            SELECT a.publishing_blocked, a.participation_blocked, a.reporting_blocked,
+                   a.is_active, r.role_code AS role
+            FROM user_accounts a JOIN user_roles r USING (user_id)
+            WHERE a.user_id=:id
+        """), {"id": user_id})).mappings().one()
+        return UserRestrictions.model_validate(row)
+
+    async def set_restriction(self, user_id: UUID, actor_id: UUID, request: SetRestriction) -> None:
+        statement = (
+            "UPDATE user_accounts SET publishing_blocked=:blocked, publishing_updated_by=:actor, "
+            "publishing_updated_at=now(), updated_at=now() WHERE user_id=:id"
+            if request.scope == "publishing" else
+            "UPDATE user_accounts SET participation_blocked=:blocked, participation_updated_by=:actor, "
+            "participation_updated_at=now(), updated_at=now() WHERE user_id=:id"
+        )
+        await self._session.execute(text(statement), {"id": user_id, "actor": actor_id, "blocked": request.blocked})
+        await self._session.commit()
 
     async def set_role(self, user_id: UUID, role: Role, actor_id: UUID) -> None:
         await self._session.execute(update(UserRoleModel).where(UserRoleModel.user_id == user_id).values(role_code=role.value, assigned_by=actor_id, assigned_at=datetime.now(timezone.utc)))

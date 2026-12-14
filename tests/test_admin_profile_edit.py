@@ -26,7 +26,7 @@ CONFIG = Settings(jwt_secret="unit-test-admin-profile-edit-only-key")
 
 def login(client: TestClient, role: Role, grant: bool = True) -> None:
     claims = {"sub": str(ACTOR), "role": role.value, "iss": CONFIG.jwt_issuer,
-              "permissions": ["users.read", "users.profile.edit"] if grant else ["users.read"]}
+              "permissions": ["users.read", "users.profile.edit", "users.status.manage"] if grant else ["users.read"]}
     client.cookies.set("inkfig_access", jwt.encode(claims, CONFIG.jwt_secret, algorithm="HS256"))
 
 
@@ -99,3 +99,42 @@ def test_validates_only_profile_fields(editor: tuple[TestClient, AsyncMock, Asyn
     assert client.put(PATH, json=FORM).status_code == 409
     repo.get_user.return_value = None
     assert client.get(PATH).status_code == 404
+
+
+@pytest.mark.parametrize("scope", ["publishing", "participation"])
+def test_restrictions(editor: tuple[TestClient, AsyncMock, AsyncMock], scope: str) -> None:
+    client, repo, _ = editor
+    url = f"/admin/users/{TARGET}/restrictions"
+    repo.restrictions.return_value = dict(role="user", is_active=True, publishing_blocked=False,
+                                          participation_blocked=True, reporting_blocked=False)
+    assert client.get(url).status_code == 401
+    for role, target, allowed in [
+        (Role.USER, Role.USER, False), (Role.SUPERVISOR, Role.USER, False),
+        (Role.ADMIN, Role.ADMIN, False), (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR, False),
+        (Role.ADMIN, Role.SUPERVISOR, True), (Role.SYSTEM_ADMINISTRATOR, Role.ADMIN, True),
+    ]:
+        repo.status_manager_role.return_value = role
+        repo.get_user.return_value.role = target
+        login(client, role)
+        response = client.get(url)
+        assert response.status_code == (200 if allowed else 403)
+        if allowed:
+            assert response.headers["cache-control"] == "private, no-store"
+        for blocked in (True, False):
+            repo.set_restriction.reset_mock()
+            result = client.put(url, json={"scope": scope, "blocked": blocked})
+            assert result.status_code == (204 if allowed else 403)
+            if allowed:
+                assert repo.set_restriction.await_args.args[:2] == (TARGET, ACTOR)
+                assert repo.set_restriction.await_args.args[2].blocked is blocked
+                assert repo.set_restriction.await_args.args[2].scope == scope
+            else:
+                repo.set_restriction.assert_not_awaited()
+    login(client, Role.ADMIN)
+    repo.status_manager_role.return_value = Role.USER
+    assert client.get(url).status_code == 403
+    assert client.get(f"/admin/users/{ACTOR}/restrictions").status_code == 403
+    assert client.put(url, json={"scope": "reporting", "blocked": True}).status_code == 422
+    assert client.put(url, json={"scope": scope, "blocked": "false"}).status_code == 422
+    login(client, Role.ADMIN, grant=False)
+    assert client.get(url).status_code == 403

@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from src.app.services.settings_service import SettingsService
-from src.entities.dto.administration import ManagedProfile, ManagedProfileUpdate
+from src.entities.dto.administration import ManagedProfile, ManagedProfileUpdate, SetRestriction, UserRestrictions
 from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError, ProfileNotFoundError
 from src.interface.dependencies.settings import get_settings_service
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,35 @@ async def list_users(app: Annotated[AdministrationService, Depends(service)], _:
     if query and len(query) < 3:
         raise HTTPException(422, "Search query must contain 3 to 60 characters.")
     return await app.list_users(limit, cursor, query, role, is_active)
+
+StatusManager = Annotated[Principal, Depends(require_permission("users.status.manage"))]
+
+
+@router.get("/{user_id}/restrictions")
+async def get_restrictions(
+    user_id: UUID, actor: StatusManager, app: Annotated[AdministrationService, Depends(service)], response: Response,
+) -> UserRestrictions:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await app.restrictions(actor.user_id, actor.role, user_id)
+    except ManagedUserNotFoundError as error:
+        raise HTTPException(404, "User not found.") from error
+    except AdministrationDeniedError as error:
+        raise HTTPException(403, "You cannot manage restrictions for this account.") from error
+
+
+@router.put("/{user_id}/restrictions", status_code=204)
+async def set_restriction(
+    user_id: UUID, request: SetRestriction, actor: StatusManager, app: Annotated[AdministrationService, Depends(service)],
+) -> Response:
+    try:
+        await app.set_restriction(actor.user_id, actor.role, user_id, request)
+    except ManagedUserNotFoundError as error:
+        raise HTTPException(404, "User not found.") from error
+    except AdministrationDeniedError as error:
+        raise HTTPException(403, "You cannot manage restrictions for this account.") from error
+    return Response(status_code=204)
+
 
 async def editable_profile_id(
     user_id: UUID,

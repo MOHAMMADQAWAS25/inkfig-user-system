@@ -1,5 +1,7 @@
 # Screens supported by the user backend
 
+2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). System Administration user row restrictions dialog covers all five controls. The reviewer menu adds all exhibitions for administrator roles. Reports retains its existing reporter restriction.
+
 2026-12-15 — System Administration → User Management has a pencil beside each eligible account. The localized dialog fetches profile details on demand. Self edits stay in Settings.
 
 2026-12-14 — Profile, artwork and exhibition report controls follow reports.create. The web session strips stale administrator grants. Admin review, restrictions and pending counters still use reports.manage.
