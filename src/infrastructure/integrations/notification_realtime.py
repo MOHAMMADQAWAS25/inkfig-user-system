@@ -2,8 +2,6 @@ import asyncio
 import json
 from uuid import UUID
 
-import boto3  # type: ignore[import-untyped]
-from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 from sqlalchemy import and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +20,9 @@ async def _publish(
     endpoint = get_settings().websocket_management_endpoint
     if not endpoint or not connection_ids:
         return
+    import boto3  # type: ignore[import-untyped]
+    from botocore.exceptions import ClientError  # type: ignore[import-untyped]
+
     client = boto3.client("apigatewaymanagementapi", endpoint_url=endpoint)
     stale: list[str] = []
     payload = json.dumps({"type": event_type}).encode()

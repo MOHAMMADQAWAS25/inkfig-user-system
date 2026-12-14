@@ -1,7 +1,5 @@
 from urllib.parse import quote
 
-import httpx
-
 from src.entities.exceptions.profile_avatar import AvatarStorageError
 
 
@@ -14,6 +12,8 @@ class SupabaseAvatarStorage:
         return {"apikey": self._secret, "Authorization": f"Bearer {self._secret}"}
 
     async def create_signed_upload(self, path: str) -> tuple[str, str]:
+        import httpx
+
         endpoint = f"{self._url}/storage/v1/object/upload/sign/{self._bucket}/{quote(path, safe='/')}"
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.post(endpoint, headers=self._headers, json={"allowUpsert": False})
@@ -33,6 +33,8 @@ class SupabaseAvatarStorage:
         return f"{self._url}/storage/v1/object/public/{self._bucket}/{quote(path, safe='/')}"
 
     async def object_is_valid(self, path: str, allowed_types: set[str], max_bytes: int) -> bool:
+        import httpx
+
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.head(self.public_url(path))
         if response.status_code != 200:
@@ -45,6 +47,8 @@ class SupabaseAvatarStorage:
         return content_type in allowed_types and 0 < content_length <= max_bytes
 
     async def delete(self, path: str) -> None:
+        import httpx
+
         endpoint = f"{self._url}/storage/v1/object/{self._bucket}"
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.request("DELETE", endpoint, headers=self._headers, json={"prefixes": [path]})

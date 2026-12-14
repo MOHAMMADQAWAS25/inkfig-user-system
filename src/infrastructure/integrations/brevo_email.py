@@ -1,5 +1,3 @@
-import httpx
-
 from src.entities.exceptions.registration import EmailDeliveryError
 
 
@@ -21,6 +19,8 @@ class BrevoVerificationEmailGateway:
     async def send_verification_code(
         self, email: str, full_name: str, code: str, expires_minutes: int
     ) -> None:
+        import httpx
+
         payload = {
             "sender": {"email": self._sender_email, "name": self._sender_name},
             "to": [{"email": email, "name": full_name}],
@@ -49,6 +49,8 @@ class BrevoVerificationEmailGateway:
     async def send_password_reset_code(
         self, email: str, full_name: str, code: str, expires_minutes: int
     ) -> None:
+        import httpx
+
         payload = {
             "sender": {"email": self._sender_email, "name": self._sender_name},
             "to": [{"email": email, "name": full_name}],
