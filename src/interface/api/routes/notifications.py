@@ -124,8 +124,8 @@ async def list_notifications(
         ),
         {"recipient": principal.user_id},
     )
-    base = settings.supabase_url.rstrip("/")
-    bucket = settings.profile_avatars_bucket
+    from src.infrastructure.integrations.avatar_storage import avatar_storage_for
+    avatars = avatar_storage_for(settings)
     return NotificationFeed(
         items=[
             NotificationItem(
@@ -133,7 +133,7 @@ async def list_notifications(
                 event_type=row.event_type,
                 actor_user_id=row.actor_user_id,
                 actor_name=row.actor_name,
-                actor_avatar_url=f"{base}/storage/v1/object/public/{bucket}/{row.avatar_object_path}"
+                actor_avatar_url=avatars.public_url(row.avatar_object_path)
                 if row.avatar_object_path
                 else None,
                 work_id=row.work_id,

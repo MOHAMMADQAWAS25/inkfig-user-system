@@ -1,4 +1,6 @@
 # Screens supported by the user backend
+
+2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - The web app follows server upload instructions and refreshes a failed signed URL in its original access scope. No new screens or Flutter changes.
 This repo renders no frontend UI. See
 [frontend screens](../../../inkfig-user-FE/docs/agent/SCREENS.md).
 

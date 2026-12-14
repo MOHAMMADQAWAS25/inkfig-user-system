@@ -4285,3 +4285,60 @@ Branch fix/rolling-email-code-limit.
 
 ### Notes
 [Task handoff](docs/collaboration/tasks/INKFIG-ROLLING-EMAIL-LIMIT-001.md).
+
+
+## 2026-12-14 - Opt-in Cloudflare R2 file transfer
+
+### Request
+
+Prepare the move of InkFig files to public and private R2 with PostgreSQL retained on Supabase and owner-controlled activation.
+
+### Changes
+
+- Route avatars, profile references, notifications, administration and scheduled cleanup through the selected provider. Validate staged avatar bytes before publication. Purge replaced public objects.
+- Manual schema 043 and release approval required. Preserve legacy mode through deployment. Configure both backends, freeze writes, take and verify the backup, copy once, verify, prepare references and switch MediaStorageMode separately. No merge, deployment, transfer or Supabase deletion.
+
+### Repositories
+
+- `inkfig-main-system` handles artworks, exhibition assets, migration and switch.
+- `inkfig-user-system` handles avatars and cleanup.
+- `inkfig-user-FE` handles upload compatibility and URL renewal.
+
+### Files
+
+- `src/infrastructure/integrations/avatar_storage.py`, `r2_objects.py`, `src/avatar_cleanup_handler.py`, social profile and registration dependencies, administration and notifications routes, `template.yaml`, `.github/workflows/deploy.yml`, `requirements.txt` and `tests/test_r2_avatars.py` support both storage modes.
+
+### API
+
+- `POST /api/v1/profiles/avatar-uploads` returns the private PUT grant in R2 mode. `POST /api/v1/profiles/avatar-uploads/complete` validates the owner path and image before serving the public avatar. JPEG, PNG and WebP up to 2 MB.
+
+### Database
+
+No migration required in this repository. Keep existing avatar keys. Main backend coordinates the manual reference switch.
+
+### Permissions and scope
+
+Existing backend checks apply. Account owners need profile.read_own for avatars and works.upload for uploads. Owners use exhibitions.participate for their submissions, reviewers need exhibitions.manage and content moderators need reports.manage. Guests receive only released watermarks for exhibitions.
+
+### Frontend
+
+The web app follows server upload instructions and refreshes a failed signed URL in its original access scope. No new screens or Flutter changes.
+
+### Verification
+
+- [passed] Python pytest, 159 passed. Python mypy, SAM validate and local build passed.
+- [not run] Live storage, SQL migration, production rollback and end-to-end cloud checks remain outside this release.
+
+### Deployment
+
+Manual schema 043 and release approval required. Preserve legacy mode through deployment. Configure both backends, freeze writes, take and verify the backup, copy once, verify, prepare references and switch MediaStorageMode separately. No merge, deployment, transfer or Supabase deletion.
+
+### Git
+
+- Branch: `storage/r2-cutover-1214`
+- Commit: 69c1c5c
+- Push: successful
+
+### Notes
+
+The supplied screenshots show only incomplete multipart cleanup on published and additional uploads/ expiry on staging. Intervals were truncated. Keep durable objects outside uploads/. Legacy public Supabase URLs remain reachable until separately revoked and cache copies can persist afterwards. Simple rollback ends before public R2 retirement or new writes.

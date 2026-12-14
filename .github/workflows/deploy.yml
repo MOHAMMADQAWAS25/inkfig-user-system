@@ -65,6 +65,12 @@ jobs:
 
       - name: Prepare deployment parameters
         env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CF_MEDIA_PURGE_TOKEN: ${{ secrets.CF_MEDIA_PURGE_TOKEN }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_MEDIA_BASE_URL: ${{ vars.R2_MEDIA_BASE_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -75,12 +81,28 @@ jobs:
           BREVO_SENDER_NAME: ${{ secrets.BREVO_SENDER_NAME }}
           BREVO_VERIFY_EMAIL_TEMPLATE_ID: ${{ secrets.BREVO_VERIFY_EMAIL_TEMPLATE_ID }}
         run: |
+          # Preserve the existing stack setting. A push never opts into all-R2 storage.
+          export MEDIA_STORAGE_MODE
+          MEDIA_STORAGE_MODE="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$AWS_REGION" --query "Stacks[0].Parameters[?ParameterKey=='MediaStorageMode'].ParameterValue | [0]" --output text)"
+          if [ "$MEDIA_STORAGE_MODE" = "None" ]; then MEDIA_STORAGE_MODE=legacy; fi
+          [[ "$MEDIA_STORAGE_MODE" = legacy || "$MEDIA_STORAGE_MODE" = r2 ]] || exit 1
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
+          if os.environ["MEDIA_STORAGE_MODE"] == "r2" and not all(os.environ.get(key) for key in (
+              "CLOUDFLARE_ZONE_ID","CF_MEDIA_PURGE_TOKEN","R2_ACCOUNT_ID","R2_MEDIA_BASE_URL","R2_ACCESS_KEY_ID","R2_SECRET_ACCESS_KEY"
+          )):
+              raise SystemExit("R2 mode requires storage and cache purge credentials.")
           parameters = {
+              "MediaStorageMode": os.environ["MEDIA_STORAGE_MODE"],
+              "R2AccountId": os.environ["R2_ACCOUNT_ID"],
+              "R2MediaBaseUrl": os.environ["R2_MEDIA_BASE_URL"],
+              "R2AccessKeyId": os.environ["R2_ACCESS_KEY_ID"],
+              "R2SecretAccessKey": os.environ["R2_SECRET_ACCESS_KEY"],
+              "CloudflareZoneId": os.environ["CLOUDFLARE_ZONE_ID"],
+              "MediaPurgeToken": os.environ["CF_MEDIA_PURGE_TOKEN"],
               "Environment": "production",
               "CorsOrigins": json.dumps(["https://inkfig-hu.com"]),
               "DatabaseUrl": os.environ["DATABASE_URL"],
