@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-14 direct release of 24db8b1 from perf/feed-lambda-1214. User API, WebSocket and avatar cleanup released directly from the PC. All three functions use the SAM build with deferred client imports. sam build, three Lambda SHA-256 and status checks and GET /health (HTTP 200, production).
+
 2026-12-14: [Home feed and Lambda startup](../collaboration/tasks/INKFIG-FEED-LAMBDA-022.md) on perf/feed-lambda-1214 for review only. Keep EC2_MIGRATION.md in inkfig-main-system current when operational requirements change. No deployment or migration.
 
 2026-12-09: [Exhibition upload-only and public visibility release](../collaboration/tasks/INKFIG-EXHIBITION-VISIBILITY-RELEASE-001.md) verified live. Main migrations 029 and 030 applied.

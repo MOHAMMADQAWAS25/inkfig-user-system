@@ -33,3 +33,5 @@ Windows Python 3.12.4. Seven alternating fresh processes per version per API aft
 FastAPI and SQLAlchemy were among the largest startup costs and remain necessary. AWS client imports now occur only where needed, including R2 signing and connection pushes. First calls using those features can still pay their import cost. Lambda Init Duration after the change is unknown. For a later authorized release compare cold REPORT records by version and measure first and warm calls to signed previews, avatar storage, Brevo and notifications. Keep CloudWatch and X-Ray settings unchanged for this review.
 
 Backend tests passed for 291 main and 157 user tests, with two opt-in database checks skipped on main. Mypy passed in both repos. Both SAM builds passed. Frontend type checks and build passed with an existing Vite chunk-size warning. All 126 Node and 577 Vitest checks passed.
+
+2026-12-14 direct release of 24db8b1 from perf/feed-lambda-1214. User API, WebSocket and avatar cleanup released directly from the PC. All three functions use the SAM build with deferred client imports. sam build, three Lambda SHA-256 and status checks and GET /health (HTTP 200, production).

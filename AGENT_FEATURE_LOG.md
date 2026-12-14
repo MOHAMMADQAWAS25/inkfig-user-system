@@ -4188,3 +4188,62 @@ No deployment requested or performed. No environment or migration steps for this
 ### Notes
 
 See the branch handoff for local startup timings and limits. Cold requests that need deferred clients can still incur first-use overhead.
+
+
+## 2026-12-14 - Direct release of the performance branch
+
+### Request
+
+Release perf/feed-lambda-1214 in user, main and frontend order, using the PC for deployment and GitHub for source control.
+
+### Changes
+
+- User API, WebSocket and avatar cleanup released directly from the PC. All three functions use the SAM build with deferred client imports.
+- No extra runtime changes in this release record. No data backfill, infrastructure changes or EC2 cutover.
+
+### Repositories
+
+- `inkfig-user-system` User API startup and package changes.
+- `inkfig-main-system` Main API startup and thumbnail handling.
+- `inkfig-user-FE` Media delivery and loading order.
+
+### Files
+
+- `AGENT_FEATURE_LOG.md` Release record.
+- `docs/agent/PROJECT_STATE.md` Release checkpoint.
+- `docs/collaboration/tasks/INKFIG-FEED-LAMBDA-022.md` Deployment evidence.
+
+### API
+
+No API changes in this operational step. The source changes and contracts are documented in the earlier performance entries.
+
+### Database
+
+No migration required.
+
+### Permissions and scope
+
+Existing backend authentication and reviewer permissions remain in force. No role, tenant or access changes.
+
+### Frontend
+
+No frontend changes in this backend deployment.
+
+### Verification
+
+- [passed] sam build, three Lambda SHA-256 and status checks and GET /health (HTTP 200, production).
+- [not run] Full test suite during the release step. Source test results are in the performance handoff.
+
+### Deployment
+
+SAM build from tracked sources and direct Lambda code updates in eu-west-1. Existing function settings retained. No new environment variables required.
+
+### Git
+
+- Branch: `main`
+- Commit: `24db8b1` (source release)
+- Push: successful for the source on `perf/feed-lambda-1214`. This release record accompanies main synchronization.
+
+### Notes
+
+The release commit skips CI to avoid duplicate deployments. Verify the remote main revision after pushing.
