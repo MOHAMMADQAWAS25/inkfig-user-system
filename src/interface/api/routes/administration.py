@@ -6,7 +6,7 @@ from src.app.services.administration_service import AdministrationDeniedError, A
 from src.entities.dto.administration import ChangeRoleRequest, ChangeStatusRequest, UserAdministrationPage, UserAdministrationResponse
 from src.infrastructure.config.settings import Settings, get_settings
 from src.infrastructure.db.postgres.session import get_database_session
-from src.infrastructure.integrations.supabase_avatar_storage import SupabaseAvatarStorage
+from src.infrastructure.integrations.avatar_storage import avatar_storage_for
 from src.infrastructure.repositories.administration_repository import SqlAlchemyAdministrationRepository
 from src.interface.dependencies.authorization import Principal, require_permission
 from src.entities.enums.role import Role
@@ -17,7 +17,7 @@ def service(
     session: Annotated[AsyncSession, Depends(get_database_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AdministrationService:
-    storage = SupabaseAvatarStorage(settings.supabase_url, settings.supabase_secret_key, settings.profile_avatars_bucket)
+    storage = avatar_storage_for(settings)
     return AdministrationService(SqlAlchemyAdministrationRepository(session, storage))
 
 @router.get("", response_model=UserAdministrationPage)

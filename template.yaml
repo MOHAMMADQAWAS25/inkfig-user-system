@@ -3,6 +3,31 @@ Transform: AWS::Serverless-2016-10-31
 Description: InkFig User System FastAPI Lambda
 
 Parameters:
+  MediaStorageMode:
+    Type: String
+    AllowedValues: [legacy, r2]
+    Default: legacy
+  CloudflareZoneId:
+    Type: String
+    Default: ""
+  MediaPurgeToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+  R2AccountId:
+    Type: String
+    Default: ""
+  R2AccessKeyId:
+    Type: String
+    NoEcho: true
+    Default: ""
+  R2SecretAccessKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+  R2MediaBaseUrl:
+    Type: String
+    Default: ""
   Environment:
     Type: String
     Default: production
@@ -65,6 +90,13 @@ Globals:
         API_PREFIX: /api/v1
         CORS_ORIGINS: !Ref CorsOrigins
         DATABASE_URL: !Ref DatabaseUrl
+        MEDIA_STORAGE_MODE: !Ref MediaStorageMode
+        R2_ACCOUNT_ID: !Ref R2AccountId
+        R2_ACCESS_KEY_ID: !Ref R2AccessKeyId
+        R2_SECRET_ACCESS_KEY: !Ref R2SecretAccessKey
+        R2_MEDIA_BASE_URL: !Ref R2MediaBaseUrl
+        CLOUDFLARE_ZONE_ID: !Ref CloudflareZoneId
+        CF_MEDIA_PURGE_TOKEN: !Ref MediaPurgeToken
         SUPABASE_URL: !Ref SupabaseUrl
         SUPABASE_SECRET_KEY: !Ref SupabaseSecretKey
         PROFILE_AVATARS_BUCKET: profile-avatars

@@ -4,9 +4,7 @@ from typing import Any
 from src.app.services.avatar_cleanup_service import AvatarCleanupService
 from src.infrastructure.config.settings import get_settings
 from src.infrastructure.db.postgres.session import get_session_factory
-from src.infrastructure.integrations.supabase_avatar_storage import (
-    SupabaseAvatarStorage,
-)
+from src.infrastructure.integrations.avatar_storage import avatar_storage_for
 from src.infrastructure.repositories.avatar_cleanup_repository import (
     SqlAlchemyAvatarCleanupRepository,
 )
@@ -14,11 +12,7 @@ from src.infrastructure.repositories.avatar_cleanup_repository import (
 
 async def _handle() -> dict[str, int]:
     settings = get_settings()
-    storage = SupabaseAvatarStorage(
-        settings.supabase_url,
-        settings.supabase_secret_key,
-        settings.profile_avatars_bucket,
-    )
+    storage = avatar_storage_for(settings)
     async with get_session_factory()() as session:
         result = await AvatarCleanupService(
             SqlAlchemyAvatarCleanupRepository(session), storage
