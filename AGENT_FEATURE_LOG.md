@@ -4400,3 +4400,70 @@ Activate the verified R2 transfer directly, keeping Supabase PostgreSQL and pres
 ### Notes
 
 All 282 Supabase files retained. Legacy access remains open pending separate approval. All six old public R2 video or poster keys and three sampled Supabase links returned HTTP 206. Of the old public Supabase works objects, 111 now have private R2 targets. Close legacy access after fresh inventory and hash checks. CDN caches may outlive revocation. Writes resumed, so roll back only to an R2-compatible release and reconcile any new data. Verify GitHub deployment secrets before using automation.
+
+
+## 2026-12-14 - Separate administrator report management from filing
+
+### Request
+
+Remove report creation from admin and system_administrator.
+
+### Changes
+
+- Both administrator roles keep report review, restrictions, counters and moderation. Existing reports remain intact.
+- Users and supervisors retain their reporting grants and existing restrictions.
+
+### Repositories
+
+- `inkfig-user-system` handles permission revocation, token checks and current role checks.
+- `inkfig-user-FE` removes stale administrator filing access from sessions.
+
+### Files
+
+- `migrations/20261214_029_remove_administrator_report_creation.sql` revokes two grants.
+- `src/interface/dependencies/authorization.py` prevents stale administrator grants and system.manage overrides for filing.
+- `src/interface/api/routes/reports.py` checks the current role and active account on the reporter restriction read.
+- `tests/test_report_live_counts.py` covers both targets and stale access.
+- `src/features/auth/AuthContext.tsx` filters stale grants on session restoration and sign-in.
+- `tests/report-permissions.test.ts` checks all four registered roles.
+- `docs/agent/` and `docs/collaboration/tasks/INKFIG-ADMIN-REPORT-ACCESS-029.md` record the change.
+
+### API
+
+- `POST /api/v1/reports` and `GET /api/v1/reports/eligibility` return 403 for administrators or revoked role grants. No request or success payload changes.
+
+### Database
+
+- Migration: `20261214_029_remove_administrator_report_creation.sql`
+- Deletes two role_permissions mappings only. No schema or report record changes. To reverse, restore both grants with a forward migration and revert both application guards.
+
+### Permissions and scope
+
+- Backend requires reports.create for eligible users and supervisors. Admin and system administrator keep reports.manage. No organization scope applies.
+
+### Frontend
+
+- Report buttons on profiles, artwork details and exhibition popups follow the filtered session. Existing tabs require a reload. Management navigation is unchanged.
+
+### Verification
+
+- [passed] mypy src tests and pytest (167 passed)
+- [passed] Local PostgreSQL migration twice, four-role grant checks, restrictions and locking query
+- [passed] npm.cmd test (126 Node, 616 Vitest), npm.cmd run build and Chrome session fixtures for four roles
+- [failed] First live Chrome check timed out waiting for main. Two retries passed, including 200 responses for both language feeds and exhibition lists.
+- [passed] SAM validation and build, AWS update, migration ledger and committed grant checks, anonymous guards, health and live web checks
+- [not run] Live authenticated report creation to avoid adding test reports
+
+### Deployment
+
+Released the user service directly to AWS, applied only user migration 029 and published the web client directly to Cloudflare. No configuration changes.
+
+### Git
+
+- Branch: `fix/report-creation-1214` to `main`
+- Commit: `a81059b`
+- Push: successful
+
+### Notes
+
+The main service and Flutter are unchanged.
