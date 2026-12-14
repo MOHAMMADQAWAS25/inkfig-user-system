@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-14 [R2 activation](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) supersedes preparation below. Both stacks live on R2 with schema 043. Legacy public copies remain accessible pending approval. Writes resumed. Use R2-compatible rollback only.
+
 2026-12-14 [R2 transfer](../collaboration/tasks/INKFIG-R2-CUTOVER-043.md) - Branch storage/r2-cutover-1214 prepared only. Use the operator guide in inkfig-main-system/docs/PRIVATE_MEDIA.md. No production changes.
 
 2026-12-14 direct release of 24db8b1 from perf/feed-lambda-1214. User API, WebSocket and avatar cleanup released directly from the PC. All three functions use the SAM build with deferred client imports. sam build, three Lambda SHA-256 and status checks and GET /health (HTTP 200, production).
