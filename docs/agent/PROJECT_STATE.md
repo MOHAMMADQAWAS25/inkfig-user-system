@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-14: [Home feed and Lambda startup](../collaboration/tasks/INKFIG-FEED-LAMBDA-022.md) on perf/feed-lambda-1214 for review only. Keep EC2_MIGRATION.md in inkfig-main-system current when operational requirements change. No deployment or migration.
+
 2026-12-09: [Exhibition upload-only and public visibility release](../collaboration/tasks/INKFIG-EXHIBITION-VISIBILITY-RELEASE-001.md) verified live. Main migrations 029 and 030 applied.
 
 2026-12-07: [Admin directory profile pictures](../collaboration/tasks/INKFIG-ADMIN-AVATARS-001.md). Optional avatar URLs in the paginated management API. Deploy the identity API before the frontend.

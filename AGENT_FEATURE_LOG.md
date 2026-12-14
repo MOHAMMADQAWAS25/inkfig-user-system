@@ -4117,3 +4117,74 @@ Isolated PostgreSQL checks passed, including review of a historical report. See 
 The artwork report flow and admin filters support explicit_content in English and Arabic. Existing reasons and historical sexual_content reports remain available in their existing contexts. Profile reports cannot use the new reason.
 
 Verification passed locally across the frontend and backend suites, the frontend build, and an isolated PostgreSQL migration test. Branch feature/explicit-artwork-report-reason. Release order: apply the user-system migration and deploy its API before releasing the frontend.
+
+## 2026-12-14 - Remove test tools from Lambda and defer notification and HTTP clients
+
+### Request
+
+Prioritize visible home artwork and start one personalized feed query early. Reduce startup overhead in both Lambda apps and document a future main API move. Branch review only.
+
+### Changes
+
+- AWS notification and HTTP mail/avatar client imports run on first use. Test and server dependencies are separated from the SAM requirements.
+- No deployment, migration, data changes, storage changes or AWS configuration changes. Authentication, ranking and moderation rules are unchanged.
+
+### Repositories
+
+- `inkfig-user-FE` starts the initial request early and prioritizes home cards.
+- `inkfig-main-system` trims the Lambda build and records the EC2 plan.
+- `inkfig-user-system` trims the Lambda build and separates development dependencies.
+
+### Files
+
+- `.github/workflows/deploy.yml` Install development requirements during testing.
+- `README.md` Update local setup.
+- `requirements-dev.txt` List test and development tools.
+- `requirements.txt` Limit Lambda dependencies.
+- `src/infrastructure/integrations/brevo_email.py` Delay client import until sending mail.
+- `src/infrastructure/integrations/notification_realtime.py` Delay SDK import until delivery.
+- `src/infrastructure/integrations/supabase_avatar_storage.py` Delay client import until storage calls.
+- `tests/test_lambda_startup.py` Test cold health without optional clients.
+- `docs/collaboration/tasks/INKFIG-FEED-LAMBDA-022.md` records measurements and manual checks.
+- `docs/agent/PROJECT_STATE.md` links to the handoff.
+
+### API
+
+No API changes. GET /api/v1/feed still uses the existing cookie-aware request and pagination contract.
+
+### Database
+
+No migration required. No schema or data changes.
+
+### Permissions and scope
+
+Existing backend authentication, role and permission checks remain authoritative. Guest and signed-in viewers use distinct query keys. No new permissions.
+
+### Frontend
+
+Only plain homepage entry starts an early request. Filtered URLs continue using their scoped request. Card dimensions and controls remain mounted, with priority based on the number of columns. Existing retry, empty state, languages and navigation remain in place.
+
+### Verification
+
+- [passed] npm.cmd run build
+- [passed] npm.cmd test (126 Node and 577 Vitest)
+- [passed] python -B -m pytest -q -rs --tb=short -p no:cacheprovider (291 main, 157 user)
+- [not run] Two main opt-in database tests were skipped to avoid database access.
+- [passed] python -B -m mypy src tests (both services, separate local cache directories)
+- [passed] sam build (both services, separate before and after directories)
+- [passed] Six alternating mobile runs per version with one feed request each. Median LCP 4018 to 2438 ms.
+- [not run] AWS Init Duration after the change requires a separately authorized deployment.
+
+### Deployment
+
+No deployment requested or performed. No environment or migration steps for this change. Local development and CI use requirements-dev.txt. Keep the main migration checklist current. The user backend stays on Lambda.
+
+### Git
+
+- Branch: `perf/feed-lambda-1214`
+- Commit: `4ff30db`
+- Push: successful to feature branch only
+
+### Notes
+
+See the branch handoff for local startup timings and limits. Cold requests that need deferred clients can still incur first-use overhead.
