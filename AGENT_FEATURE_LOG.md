@@ -4893,3 +4893,64 @@ Migrations recorded and both AWS stacks updated directly. Verified Lambda fallba
 ### Notes
 
 During the SQLAlchemy integration rehearsal, the raw connection applied DDL before the test transaction. Test data rolled back. Verified schema objects, grants and migration records for all three files and reconciled the ledger without replaying DDL. Confirmed no synthetic accounts remained and repeated both opt-in workflows with rollback. Closed exhibitions use a baseline from the available data. Scheduler invocations can vary within the minute.
+
+
+## 2026-12-15 - Shared InkFig email design
+
+### Request
+
+Confirm how verification and password reset emails are styled and use the InkFig template for account status notices.
+
+### Changes
+
+- Reused the dark InkFig card, logo and bordered highlight for all four SES messages. The code layout remains specific to verification and password reset.
+- Bilingual suspension notices show the escaped reason and UTC deadline or explain manual restoration. Restoration omits previous suspension details.
+- Kept plain text alternatives, authentication rules, notification triggers, expiration and delivery settings unchanged.
+
+### Repositories
+
+- `inkfig-user-system` — email rendering, tests and handoff.
+
+### Files
+
+- `src/infrastructure/integrations/ses_email.py` — shared HTML presentation and status text.
+- `tests/test_ses_delivery.py` — mocked SES checks for both codes, temporary and permanent suspension, restoration, RTL and escaped text.
+- `docs/agent/PROJECT_STATE.md`, `docs/agent/USER_FLOWS.md`, `docs/collaboration/tasks/INKFIG-EMAIL-071.md` — delivery contract and release steps.
+- `AGENT_FEATURE_LOG.md` — release record.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+No new permission. Backend checks for users.status.manage and target hierarchy remain in effect for administrators. Registration and password reset use the existing recipient checks. The scheduled worker sends account restoration notices for automatic expiry.
+
+### Frontend
+
+No frontend changes
+
+### Verification
+
+- [passed] python -m pytest -q — 192 passed, one opt-in database test skipped.
+- [passed] python -m mypy src tests — 136 files.
+- [passed] git diff --check, packaged source comparison, hosted logo byte check, API health and scheduled worker package digest.
+- [not run] Real inbox delivery and visual verification. Used mocked SES for message assertions.
+
+### Deployment
+
+Deployed the user service directly to AWS with existing configuration. Verified the API and expiry Lambda package hashes and the enabled one-minute schedule.
+
+### Git
+
+- Branch: `feat/inkfig-email-071` to `main`
+- Commit: `be859a5`
+- Push: successful
+
+### Notes
+
+Email clients can choose to suppress remote images. InkFig is the logo alternative text.
