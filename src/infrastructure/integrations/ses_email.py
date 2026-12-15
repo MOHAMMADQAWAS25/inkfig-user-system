@@ -21,7 +21,7 @@ def _client() -> Any:
 
 def _inkfig_card(intro: str, highlight: str, footer: str, *, code: bool = False) -> str:
     emphasis = "font-size:32px;letter-spacing:7px" if code else "font-size:20px"
-    return f"""<div style="max-width:540px;padding:32px;margin:auto;background:#171d11;
+    return f"""<div lang="en" dir="ltr" style="max-width:540px;padding:32px;margin:auto;background:#171d11;
 color:#fffdf0;font:16px/1.55 Arial,sans-serif;border-radius:14px;overflow-wrap:anywhere">
 <img src="https://inkfig-hu.com/email-logo.png" width="128" alt="InkFig">
 {intro}<div style="text-align:center;{emphasis};
@@ -59,30 +59,25 @@ class SesVerificationEmailGateway:
 
     async def send_account_status(self, address: str, active: bool, reason: str | None,
                                   duration_hours: int | None, expires_at: datetime | None) -> None:
-        subject = "InkFig account restored" if active else "InkFig account suspended"
         if active:
-            status = "Account restored · تم تفعيل الحساب"
-            english = "You can sign in to InkFig again. Other restrictions may still apply."
-            arabic = "يمكنك تسجيل الدخول إلى InkFig مجددًا. قد تبقى قيود أخرى."
+            status = "Account restored"
+            message = "You can sign in to InkFig again. Other restrictions may still apply."
         else:
-            status = "Account suspended · تم تعليق الحساب"
-            english = "You cannot sign in while your InkFig account is suspended."
-            arabic = "لا يمكنك تسجيل الدخول إلى InkFig أثناء تعليق حسابك."
+            status = "Account suspended"
+            message = "You cannot sign in while your InkFig account is suspended."
             if expires_at is None:
-                english += " The suspension remains until an administrator lifts it."
-                arabic += " يستمر التعليق حتى يرفعه المسؤول."
+                message += " The suspension remains until an administrator lifts it."
             else:
                 end = expires_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
                 if duration_hours:
-                    english += f" Duration: {duration_hours} {'hour' if duration_hours == 1 else 'hours'}."
-                    arabic += f" المدة: {duration_hours} ساعة."
-                english += f" Access resumes at {end}."
-                arabic += f" ينتهي التعليق في {end}."
-        details = f'<p lang="en" dir="ltr">{english}</p><p lang="ar" dir="rtl">{arabic}</p>'
-        body = f"{status}\n\n{english}\n\n{arabic}"
+                    message += f" Duration: {duration_hours} {'hour' if duration_hours == 1 else 'hours'}."
+                message += f" Access resumes at {end}."
+        subject = f"InkFig {status.lower()}"
+        details = f"<p>{message}</p>"
+        body = f"{status}\n\n{message}"
         if not active and reason:
-            details += f'<strong>Reason / السبب</strong><p dir="auto">{escape(reason)}</p>'
-            body += f"\n\nReason / السبب\n{reason}"
+            details += f'<strong>Reason</strong><p dir="auto">{escape(reason)}</p>'
+            body += f"\n\nReason\n{reason}"
         await self._deliver(address, subject, _inkfig_card("", status, details), body)
 
     async def _deliver(self, address: str, subject: str, html: str, body: str) -> None:

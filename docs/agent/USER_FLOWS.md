@@ -1,6 +1,6 @@
 # User-service end-to-end flows
 
-2026-12-15 - [INKFIG-EMAIL-071](../collaboration/tasks/INKFIG-EMAIL-071.md). All four SES messages use the InkFig email card. Verification and password reset keep the existing code format. Suspension and restoration use a bilingual status panel. Reasons are escaped, timed suspensions show the UTC deadline and permanent suspensions explain manual unblocking.
+2026-12-15 - [INKFIG-EMAIL-072](../collaboration/tasks/INKFIG-EMAIL-072.md). All four InkFig SES templates use English in their subjects, HTML and plain text. Names and moderator-entered reasons retain their original language. In-app notifications still support Arabic and English.
 
 2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Participation-only stops new submissions and resubmissions. Full additionally hides work across the affected exhibitions, suspends voting, review and withdrawal actions, and preserves media. Overlaps keep the stronger effect. Suspended pending submissions at close expire in history. Frozen positions remain stable when entries are subsequently hidden.
 

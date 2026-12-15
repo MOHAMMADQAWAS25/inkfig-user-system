@@ -1,6 +1,6 @@
 # Project state - inkfig-user-system
 
-2026-12-15 - [INKFIG-EMAIL-071](../collaboration/tasks/INKFIG-EMAIL-071.md). All four SES messages use the InkFig email card. Verification and password reset keep the existing code format. Suspension and restoration use a bilingual status panel. Reasons are escaped, timed suspensions show the UTC deadline and permanent suspensions explain manual unblocking.
+2026-12-15 - [INKFIG-EMAIL-072](../collaboration/tasks/INKFIG-EMAIL-072.md). All four InkFig SES templates use English in their subjects, HTML and plain text. Names and moderator-entered reasons retain their original language. In-app notifications still support Arabic and English.
 
 2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Shared DB requires user 032 and main 053. EventBridge Scheduler invokes the user expiry Lambda once per minute. Account changes use SES.
 
