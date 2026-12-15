@@ -4612,3 +4612,55 @@ Let administrators restrict public posting and all exhibition submissions indepe
 ### Notes
 
 Unrelated main migration 047 for work type deletion was outside scope. The web build retains the large chunk warning.
+
+
+## 2026-12-15 - Private profile section totals
+
+### Request
+Show the owner all three profile totals on entry while keeping private tabs hidden on other profiles.
+
+### Changes
+- Count visible published posts, saved works and liked works in the existing profile query. Filter inactive artists.
+- Show totals independently of pagination and update them after successful profile actions.
+- Keep received likes, the public layout and on-demand gallery loading unchanged.
+
+### Repositories
+- `inkfig-user-system` returns totals for the authenticated owner.
+- `inkfig-user-FE` displays them in the existing profile tabs.
+
+### Files
+- `src/entities/dto/social_profile.py`, `src/infrastructure/repositories/social_profile_repository.py`, `src/interface/api/routes/social_profiles.py` define and protect the counts.
+- `src/features/profile/profileApi.ts`, `src/features/profile/ProfilePage.tsx` read and update the totals.
+- `tests/test_profile_section_counts.py` and `tests/mobile-profile.test.tsx` cover visibility, privacy, zero and paginated counts, mutations and lazy loading.
+- `docs/agent/` and `docs/collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md` record the contract in both repositories.
+
+### API
+- `GET /api/v1/profiles/{user_id}` includes section_counts with posts, saved and likes for self only. The owner response uses private, no-store. Existing validation and errors remain unchanged.
+
+### Database
+No migration required. Read-only aggregates use the existing visibility view and interaction tables.
+
+### Permissions and scope
+- The backend checks `profile.read_own` and compares the authenticated user ID with the profile ID. No role can obtain another user's private counts.
+
+### Frontend
+- English and Arabic profile tabs show totals before opening another tab. Legacy responses retain the previous fallback. Unopened tabs do not fetch artwork.
+
+### Verification
+- [passed] python -m mypy src tests and python -m pytest -q (179 tests)
+- [passed] npm test (126 Node and 637 Vitest tests) and npm run build
+- [passed] Read-only database comparison for five owners and five visitor views
+- [passed] Chrome with mock profiles in English desktop and Arabic mobile, including a visitor check
+- [passed] SAM validation and build, live health, unauthenticated profile access and web build checks
+- [not run] Signed-in production browser session was unavailable
+
+### Deployment
+- Direct user API release followed by Cloudflare web release. No migration or configuration changes.
+
+### Git
+- Branch: `fix/profile-tab-totals-1215` to `main`
+- Commit: `ffc706f`
+- Push: successful
+
+### Notes
+Likes on the profile tab count artworks the owner liked. The header still counts likes received.
