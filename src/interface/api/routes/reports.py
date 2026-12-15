@@ -1,4 +1,6 @@
 import logging
+from src.entities.dto.administration import ReportingRestriction as ReportingRestriction
+from src.infrastructure.repositories.restriction_events import deliver_restriction, record_restriction, same_duration
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -83,15 +85,12 @@ class ReportingEligibility(BaseModel):
     allowed: bool
 
 
-class ReportingRestriction(BaseModel):
-    blocked: bool
-
-
 async def _reporting_blocked(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> bool:
     # Recheck the current grant on the existing account read. A user can be
     # promoted while a previously issued user or supervisor token is valid.
     query = """
-        select ua.reporting_blocked
+        select ua.reporting_blocked and
+          coalesce(inkfig_internal.block_until(ua.user_id,'reporting'),'infinity')>statement_timestamp()
         from user_accounts ua
         join user_roles ur on ur.user_id = ua.user_id
         join role_permissions rp on rp.role_code = ur.role_code
@@ -125,7 +124,7 @@ async def restrict_reporter(
     if user_id == principal.user_id:
         raise HTTPException(403, "You cannot restrict your own reporting access.")
     row = (await session.execute(text("""
-        select ua.user_id, ur.role_code from user_accounts ua
+        select ua.user_id,ua.reporting_blocked, ur.role_code from user_accounts ua
         left join user_roles ur on ur.user_id=ua.user_id
         where ua.user_id=:user_id for update of ua
     """), {"user_id": user_id})).mappings().first()
@@ -133,12 +132,17 @@ async def restrict_reporter(
         raise HTTPException(404, "Account not found.")
     if row["role_code"] in {"admin", "system_administrator"}:
         raise HTTPException(403, "Administrator reporting access cannot be restricted here.")
+    if row["reporting_blocked"] == request.blocked and (not request.blocked or await same_duration(session, user_id, "reporting", request.duration_hours)):
+        return Response(status_code=204)
+    event = await record_restriction(session, user_id, principal.user_id, "reporting",
+        "blocked" if row["reporting_blocked"] else "none", "blocked" if request.blocked else "none", request.reason, request.duration_hours)
     await session.execute(text("""
         update user_accounts set reporting_blocked=:blocked,
         reporting_restriction_updated_by=:actor, reporting_restriction_updated_at=now(), updated_at=now()
         where user_id=:user_id
     """), {"blocked": request.blocked, "actor": principal.user_id, "user_id": user_id})
     await session.commit()
+    await deliver_restriction(session, user_id, "reporting", event)
     await notify_report_managers(session)
     return Response(status_code=204)
 
@@ -210,7 +214,8 @@ async def list_reports(
     direction = "asc" if sort == "oldest" else "desc"
     rows = (await session.execute(text(f"""
         select r.*, coalesce(reporter.full_name,'Unknown account') reporter_name,
-               coalesce(reporter_account.reporting_blocked,false) reporter_reporting_blocked,
+               coalesce(reporter_account.reporting_blocked,false) and
+               coalesce(inkfig_internal.block_until(reporter_account.user_id,'reporting'),'infinity')>statement_timestamp() reporter_reporting_blocked,
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
                coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title,
                coalesce(visible.work_id is not null and work_owner.account_status='active',false) target_work_available,

@@ -1,5 +1,7 @@
 # Identity and community domain model
 
+2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Current timers are keyed by account, scope and optional exhibition. A newer decision retires the previous timer. Closed boards retain scores independently of live artwork records.
+
 2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). No schema change. The user service still owns code generation, hashing, expiry, attempt limits and cooldowns.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). Section likes count the viewer's liked artworks. The header like_count still measures likes received. Exclude unpublished works and inactive artists.

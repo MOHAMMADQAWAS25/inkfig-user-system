@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Participation-only stops new submissions and resubmissions. Full additionally hides work across the affected exhibitions, suspends voting, review and withdrawal actions, and preserves media. Overlaps keep the stronger effect. Suspended pending submissions at close expire in history. Frozen positions remain stable when entries are subsequently hidden.
+
 2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). Only the user API sends verification and password reset codes. Test both templates with the SES mailbox simulator in Ireland, then check the live profile search for database access. No fixed IP is required.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). On profile entry load just the selected gallery. Successful likes, saves and deletions adjust private counts without opening the affected tabs.

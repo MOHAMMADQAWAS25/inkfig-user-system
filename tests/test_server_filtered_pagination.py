@@ -28,7 +28,9 @@ class SessionAdapter:
 
     async def execute(self, *args: Any, **kwargs: Any) -> Any:
         if args and "inkfig_internal.visible_works" in str(args[0]):
-            return self.session.execute(text(str(args[0]).replace("inkfig_internal.visible_works", "visible_works")), *args[1:], **kwargs)
+            return self.session.execute(text(str(args[0]).replace("inkfig_internal.visible_works", "visible_works")
+                .replace("inkfig_internal.block_until(reporter_account.user_id,'reporting')","null")
+                .replace("statement_timestamp()", "CURRENT_TIMESTAMP")), *args[1:], **kwargs)
         return self.session.execute(*args, **kwargs)
 
     async def scalar(self, *args: Any, **kwargs: Any) -> Any:

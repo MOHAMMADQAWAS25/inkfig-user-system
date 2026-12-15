@@ -1,4 +1,7 @@
 # Project state - inkfig-user-system
+
+2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Shared DB requires user 032 and main 053. EventBridge Scheduler invokes the user expiry Lambda once per minute. Account changes use SES.
+
 Updated: 2026-11-15. Evidence: synchronized source at 396a54c plus this docs-only setup.
 Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration/tasks/INKFIG-COLLAB-001.md).
 

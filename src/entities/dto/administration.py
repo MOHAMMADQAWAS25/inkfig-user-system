@@ -1,24 +1,54 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.entities.dto.settings import UpdateProfileSettingsRequest
 from src.entities.enums.gender import Gender
 from src.entities.enums.role import Role
 
 
 class UserRestrictions(BaseModel):
+    deadlines: dict[str, datetime | None] = Field(default_factory=dict)
     publishing_blocked: bool
+    participation_full: bool = False
+    participation_reason: str | None = None
     participation_blocked: bool
     reporting_blocked: bool
     is_active: bool
     role: Role
 
 
-class SetRestriction(BaseModel):
+class RestrictionReason(BaseModel):
+    duration_hours: Literal[1, 24, 168, 720] | None = None
+    reason: str | None = Field(default=None, max_length=255)
+
+    def validate_reason(self, blocked: bool) -> None:
+        if not blocked and self.duration_hours is not None:
+            raise ValueError("Unblocking cannot have a duration.")
+        if blocked and len((self.reason or "").strip()) < 3:
+            raise ValueError("A blocking reason must contain at least 3 characters.")
+        self.reason = self.reason.strip() if blocked and self.reason else None
+
+
+class ReportingRestriction(RestrictionReason):
+    blocked: bool = Field(strict=True)
+
+    @model_validator(mode="after")
+    def check_reason(self) -> "ReportingRestriction":
+        self.validate_reason(self.blocked)
+        return self
+
+
+class SetRestriction(ReportingRestriction):
     model_config = ConfigDict(extra="forbid", strict=True)
     scope: Literal["publishing", "participation"]
-    blocked: bool
+    level: Literal["participation", "full"] = "participation"
+
+    @model_validator(mode="after")
+    def check_scope(self) -> "SetRestriction":
+        if self.scope != "participation" and "level" in self.model_fields_set:
+            raise ValueError("Only exhibition restrictions have a level.")
+        return self
 
 
 class ManagedProfileUpdate(UpdateProfileSettingsRequest):
@@ -58,5 +88,10 @@ class ChangeRoleRequest(BaseModel):
     role: Role
 
 
-class ChangeStatusRequest(BaseModel):
-    is_active: bool
+class ChangeStatusRequest(RestrictionReason):
+    is_active: bool = Field(strict=True)
+
+    @model_validator(mode="after")
+    def check_reason(self) -> "ChangeStatusRequest":
+        self.validate_reason(not self.is_active)
+        return self

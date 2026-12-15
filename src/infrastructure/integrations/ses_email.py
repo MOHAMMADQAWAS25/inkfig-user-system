@@ -1,5 +1,6 @@
 """Transactional SES delivery. Codes, cooldowns and expiry belong to the services."""
 import asyncio
+from datetime import datetime
 from functools import lru_cache
 from html import escape
 from typing import Any
@@ -49,6 +50,20 @@ color:#fffdf0;font:16px/1.55 Arial,sans-serif;border-radius:14px">
 font-weight:bold;padding:16px;background:#10140c;border:1px solid #617d2b;
 border-radius:12px">{escape(code)}</div><p>{escape(footer)}</p></div>"""
 
+        await self._deliver(address, subject, html, f"{intro}\n\n{code}\n\n{footer}")
+
+    async def send_account_status(self, address: str, active: bool, reason: str | None,
+                                  duration_hours: int | None, expires_at: datetime | None) -> None:
+        subject = "InkFig account restored" if active else "InkFig account suspended"
+        body = ("Your account is active again. Other restrictions may still apply.\nتم تفعيل حسابك مجددًا. قد تبقى قيود أخرى."
+                if active else "Your InkFig account is suspended. You cannot sign in.\nتم تعليق حسابك ولا يمكنك تسجيل الدخول."
+                f"\nReason / السبب\n{reason}")
+        if not active:
+            body += (f"\nDuration / المدة: {duration_hours} h\nExpires / ينتهي: {expires_at.isoformat()}"
+                     if expires_at else "\nUntil lifted by an administrator / حتى يرفعه المسؤول")
+        await self._deliver(address, subject, f'<div dir="auto">{escape(body).replace(chr(10), "<br>")}</div>', body)
+
+    async def _deliver(self, address: str, subject: str, html: str, body: str) -> None:
         def deliver() -> None:
             _client().send_email(
                 FromEmailAddress=self.sender,
@@ -57,7 +72,7 @@ border-radius:12px">{escape(code)}</div><p>{escape(footer)}</p></div>"""
                     "Subject": {"Data": subject, "Charset": "UTF-8"},
                     "Body": {
                         "Html": {"Data": html, "Charset": "UTF-8"},
-                        "Text": {"Data": f"{intro}\n\n{code}\n\n{footer}", "Charset": "UTF-8"},
+                        "Text": {"Data": body, "Charset": "UTF-8"},
                     },
                 }},
             )

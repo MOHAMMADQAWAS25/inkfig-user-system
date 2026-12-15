@@ -187,7 +187,10 @@ async def test_admin_can_block_and_restore_reporter_without_deleting_reports(mon
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     actor = principal()
     target = uuid4()
-    response = await reports.restrict_reporter(target, reports.ReportingRestriction(blocked=blocked), actor, cast(AsyncSession, session))
+    result.mappings.return_value.first.return_value["reporting_blocked"] = not blocked
+    session.scalar.return_value = uuid4()
+    monkeypatch.setattr(reports, "deliver_restriction", AsyncMock())
+    response = await reports.restrict_reporter(target, reports.ReportingRestriction(blocked=blocked, reason="Policy violation"), actor, cast(AsyncSession, session))
     assert response.status_code == 204
     sql, parameters = session.execute.call_args.args
     assert "reporting_blocked=:blocked" in str(sql)
@@ -206,7 +209,7 @@ async def test_admin_reporting_cannot_be_blocked(role: str) -> None:
     result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": role}
     session.execute.return_value = result
     with pytest.raises(HTTPException) as error:
-        await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True), principal(), cast(AsyncSession, session))
+        await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True, reason="Policy violation"), principal(), cast(AsyncSession, session))
     assert error.value.status_code == 403
     session.commit.assert_not_awaited()
 
@@ -234,9 +237,9 @@ def test_reporting_restriction_and_eligibility_endpoints_enforce_permissions(end
     app.include_router(reports.router, prefix="/api/v1")
     settings = Settings(jwt_secret="test-only-report-restriction-signing-key")
     session = AsyncMock(spec=AsyncSession)
-    session.scalar.return_value = False
+    session.scalar.return_value = endpoint == "restriction"  # same permanent duration on repeat
     result = MagicMock()
-    result.mappings.return_value.first.return_value = {"role_code": "user"}
+    result.mappings.return_value.first.return_value = {"role_code": "user", "reporting_blocked": True}
     session.execute.return_value = result
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session
@@ -247,7 +250,7 @@ def test_reporting_restriction_and_eligibility_endpoints_enforce_permissions(end
         if endpoint == "eligibility":
             response = client.get("/api/v1/reports/eligibility")
         else:
-            response = client.put(f"/api/v1/reports/reporters/{uuid4()}/restriction", json={"blocked": True})
+            response = client.put(f"/api/v1/reports/reporters/{uuid4()}/restriction", json={"blocked": True, "reason": "Policy violation"})
     assert response.status_code == ((200 if endpoint == "eligibility" else 204) if authorized else 403)
     if not authorized:
         session.scalar.assert_not_awaited()
@@ -259,7 +262,7 @@ async def test_self_restriction_is_rejected_without_query() -> None:
     session = AsyncMock(spec=AsyncSession)
     actor = principal()
     with pytest.raises(HTTPException) as error:
-        await reports.restrict_reporter(actor.user_id, reports.ReportingRestriction(blocked=True), actor, cast(AsyncSession, session))
+        await reports.restrict_reporter(actor.user_id, reports.ReportingRestriction(blocked=True, reason="Policy violation"), actor, cast(AsyncSession, session))
     assert error.value.status_code == 403
     session.execute.assert_not_awaited()
 
@@ -271,6 +274,6 @@ async def test_missing_reporter_is_not_updated() -> None:
     result.mappings.return_value.first.return_value = None
     session.execute.return_value = result
     with pytest.raises(HTTPException) as error:
-        await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True), principal(), cast(AsyncSession, session))
+        await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True, reason="Policy violation"), principal(), cast(AsyncSession, session))
     assert error.value.status_code == 404
     session.commit.assert_not_awaited()

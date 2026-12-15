@@ -33,6 +33,7 @@ class NotificationItem(BaseModel):
     submission_id: UUID | None = None
     exhibition_name: str | None = None
     decision_reason: str | None = None
+    restriction: dict[str, str | None] | None = None
 
 
 class NotificationFeed(BaseModel):
@@ -108,7 +109,7 @@ async def list_notifications(
                coalesce(p.full_name, 'InkFig artist') actor_name,
                p.avatar_object_path, n.work_id, coalesce(n.work_title_snapshot, w.title) work_title,
                n.created_at, n.read_at,
-               n.exhibition_id,n.submission_id,n.exhibition_name,n.decision_reason
+               n.exhibition_id,n.submission_id,n.exhibition_name,n.decision_reason,n.restriction
         from notifications n
         left join user_profiles p on p.user_id = n.actor_user_id
         left join works w on w.work_id = n.work_id
@@ -143,7 +144,7 @@ async def list_notifications(
                 exhibition_id=row.exhibition_id,
                 submission_id=row.submission_id,
                 exhibition_name=row.exhibition_name,
-                decision_reason=row.decision_reason,
+                decision_reason=row.decision_reason, restriction=row.get("restriction"),
             )
             for row in rows[:limit]
         ],

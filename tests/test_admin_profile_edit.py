@@ -122,7 +122,7 @@ def test_restrictions(editor: tuple[TestClient, AsyncMock, AsyncMock], scope: st
             assert response.headers["cache-control"] == "private, no-store"
         for blocked in (True, False):
             repo.set_restriction.reset_mock()
-            result = client.put(url, json={"scope": scope, "blocked": blocked})
+            result = client.put(url, json={"scope": scope, "blocked": blocked, "reason": "Policy violation"})
             assert result.status_code == (204 if allowed else 403)
             if allowed:
                 assert repo.set_restriction.await_args.args[:2] == (TARGET, ACTOR)

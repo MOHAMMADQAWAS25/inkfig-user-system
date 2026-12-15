@@ -1,3 +1,4 @@
+from src.infrastructure.repositories.restriction_events import deliver_restriction, record_restriction, same_duration
 from datetime import datetime, timezone
 from uuid import UUID
 from sqlalchemy import func, select, text, update
@@ -76,7 +77,13 @@ class SqlAlchemyAdministrationRepository:
 
     async def restrictions(self, user_id: UUID) -> UserRestrictions:
         row = (await self._session.execute(text("""
-            SELECT a.publishing_blocked, a.participation_blocked, a.reporting_blocked,
+            SELECT coalesce((select jsonb_object_agg(h.scope,h.expires_at)
+                     from inkfig_internal.restriction_history h where h.user_id=a.user_id
+                     and h.current_block and h.scope<>'single'),'{}'::jsonb) deadlines,
+                   a.participation_full,a.participation_reason,
+                   a.publishing_blocked and coalesce(inkfig_internal.block_until(a.user_id,'publishing'),'infinity')>statement_timestamp() publishing_blocked,
+                   a.participation_blocked and coalesce(inkfig_internal.block_until(a.user_id,'participation'),'infinity')>statement_timestamp() participation_blocked,
+                   a.reporting_blocked and coalesce(inkfig_internal.block_until(a.user_id,'reporting'),'infinity')>statement_timestamp() reporting_blocked,
                    a.is_active, r.role_code AS role
             FROM user_accounts a JOIN user_roles r USING (user_id)
             WHERE a.user_id=:id
@@ -84,24 +91,49 @@ class SqlAlchemyAdministrationRepository:
         return UserRestrictions.model_validate(row)
 
     async def set_restriction(self, user_id: UUID, actor_id: UUID, request: SetRestriction) -> None:
-        statement = (
-            "UPDATE user_accounts SET publishing_blocked=:blocked, publishing_updated_by=:actor, "
-            "publishing_updated_at=now(), updated_at=now() WHERE user_id=:id"
-            if request.scope == "publishing" else
-            "UPDATE user_accounts SET participation_blocked=:blocked, participation_updated_by=:actor, "
-            "participation_updated_at=now(), updated_at=now() WHERE user_id=:id"
-        )
-        await self._session.execute(text(statement), {"id": user_id, "actor": actor_id, "blocked": request.blocked})
+        current = (await self._session.execute(text("""
+            select publishing_blocked, participation_blocked, participation_full
+            from user_accounts where user_id=:id for update
+        """), {"id": user_id})).one()
+        if request.scope == "publishing":
+            previous = "blocked" if current.publishing_blocked else "none"
+            level = "blocked" if request.blocked else "none"
+            statement = """update user_accounts set publishing_blocked=:blocked,
+                publishing_updated_by=:actor,publishing_updated_at=now(),updated_at=now() where user_id=:id"""
+        else:
+            previous = "full" if current.participation_full else "participation" if current.participation_blocked else "none"
+            level = request.level if request.blocked else "none"
+            statement = """update user_accounts set participation_blocked=:blocked,
+                participation_full=:full,participation_reason=:reason,participation_updated_by=:actor,
+                participation_updated_at=now(),updated_at=now() where user_id=:id"""
+        if level == previous and (level == "none" or await same_duration(self._session, user_id, request.scope, request.duration_hours)):
+            return
+        await self._session.execute(text(statement), {"id": user_id, "actor": actor_id, "blocked": request.blocked,
+            "full": level == "full", "reason": request.reason if request.blocked else None})
+        event = await record_restriction(self._session, user_id, actor_id, request.scope, previous, level, request.reason, request.duration_hours)
         await self._session.commit()
+        await deliver_restriction(self._session, user_id, request.scope, event)
 
     async def set_role(self, user_id: UUID, role: Role, actor_id: UUID) -> None:
         await self._session.execute(update(UserRoleModel).where(UserRoleModel.user_id == user_id).values(role_code=role.value, assigned_by=actor_id, assigned_at=datetime.now(timezone.utc)))
         await self._invalidate_sessions(user_id)
 
-    async def set_active(self, user_id: UUID, is_active: bool) -> None:
+    async def set_active(self, user_id: UUID, is_active: bool, actor: UUID, reason: str | None, duration_hours: int | None = None) -> None:
+        current = await self._session.scalar(select(UserAccountModel.is_active)
+            .where(UserAccountModel.user_id == user_id).with_for_update())
+        if current == is_active and (is_active or await same_duration(self._session, user_id, "account", duration_hours)):
+            return
+        if not current and not is_active and not await self._session.scalar(
+            select(UserAccountModel.user_id).where(UserAccountModel.user_id == user_id,
+                UserAccountModel.account_status == AccountStatus.ADMIN_SUSPENDED.value)
+        ):
+            return
         await self._session.execute(update(UserAccountModel).where(UserAccountModel.user_id == user_id).values(is_active=is_active, account_status=AccountStatus.ACTIVE.value if is_active else AccountStatus.ADMIN_SUSPENDED.value, token_version=UserAccountModel.token_version + 1))
         await self._session.execute(update(UserProfileModel).where(UserProfileModel.user_id == user_id).values(is_active=is_active))
+        event = await record_restriction(self._session, user_id, actor, "account",
+            "none" if current else "blocked", "none" if is_active else "blocked", reason, duration_hours)
         await self._invalidate_sessions(user_id, increment_version=False)
+        await deliver_restriction(self._session, user_id, "account", event)
 
     async def _invalidate_sessions(self, user_id: UUID, increment_version: bool = True) -> None:
         now = datetime.now(timezone.utc)

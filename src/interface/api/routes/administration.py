@@ -111,6 +111,6 @@ async def change_role(user_id: UUID, request: ChangeRoleRequest, app: Annotated[
 
 @router.patch("/{user_id}/status", response_model=UserAdministrationResponse)
 async def change_status(user_id: UUID, request: ChangeStatusRequest, app: Annotated[AdministrationService, Depends(service)], actor: Annotated[Principal, Depends(require_permission("users.status.manage"))]) -> UserAdministrationResponse:
-    try: return await app.change_status(actor.user_id, actor.role, user_id, request.is_active)
+    try: return await app.change_status(actor.user_id, actor.role, user_id, request.is_active, request.reason, request.duration_hours)
     except ManagedUserNotFoundError as error: raise HTTPException(404, "User not found.") from error
     except AdministrationDeniedError as error: raise HTTPException(403, "You cannot manage this account.") from error

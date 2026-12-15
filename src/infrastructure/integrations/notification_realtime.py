@@ -54,6 +54,19 @@ async def publish_notifications_changed(session: AsyncSession, user_id: UUID) ->
     await _publish(session, connection_ids, "notifications.changed")
 
 
+async def publish_exhibition_counts(session: AsyncSession) -> None:
+    ids = list(await session.scalars(
+        select(WebSocketConnectionModel.connection_id)
+        .join(UserRoleModel, UserRoleModel.user_id == WebSocketConnectionModel.user_id)
+        .join(RolePermissionModel, RolePermissionModel.role_code == UserRoleModel.role_code)
+        .join(UserAccountModel, UserAccountModel.user_id == WebSocketConnectionModel.user_id)
+        .where(RolePermissionModel.permission_code == "exhibitions.manage",
+               UserAccountModel.is_active.is_(True), UserAccountModel.account_status == "active")
+        .distinct()
+    ))
+    await _publish(session, ids, "exhibitions.changed")
+
+
 async def publish_reports_changed(session: AsyncSession) -> None:
     connection_ids = list(
         await session.scalars(

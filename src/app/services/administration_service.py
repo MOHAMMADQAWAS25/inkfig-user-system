@@ -47,10 +47,9 @@ class AdministrationService:
         await self._repository.set_role(target_id, role, actor_id)
         return (await self._repository.get_user(target_id))  # type: ignore[return-value]
 
-    async def change_status(self, actor_id: UUID, actor_role: Role, target_id: UUID, is_active: bool) -> UserAdministrationResponse:
-        target = await self._required_target(target_id)
-        self._assert_can_manage(actor_id, actor_role, target)
-        await self._repository.set_active(target_id, is_active)
+    async def change_status(self, actor_id: UUID, actor_role: Role, target_id: UUID, is_active: bool, reason: str | None, duration_hours: int | None = None) -> UserAdministrationResponse:
+        await self._authorize_management(actor_id, actor_role, target_id)
+        await self._repository.set_active(target_id, is_active, actor_id, reason, duration_hours)
         return (await self._repository.get_user(target_id))  # type: ignore[return-value]
 
     async def _required_target(self, user_id: UUID) -> UserAdministrationResponse:

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.entities.dto.authentication import AuthenticatedUser
@@ -29,6 +29,16 @@ class SqlAlchemyAuthenticationRepository:
         row = (await self._session.execute(statement)).first()
         if row is None:
             return None
+        # Only suspended logins need a second look. Never revive a self-deactivated
+        # account or an old session. The expiry function rechecks under a row lock.
+        if row[0].account_status == AccountStatus.ADMIN_SUSPENDED.value:
+            restored = await self._session.scalar(text("""
+                select inkfig_internal.expire_restriction(id) from inkfig_internal.restriction_history
+                where user_id=:id and scope='account' and current_block and expires_at<=statement_timestamp()
+            """), {"id": row[0].user_id})
+            if restored:
+                await self._session.commit()
+                await self._session.refresh(row[0])
         permissions = list((await self._session.execute(select(RolePermissionModel.permission_code).where(RolePermissionModel.role_code == row[2]))).scalars())
         return self._to_user(row[0], row[1], row[2], permissions)
 
