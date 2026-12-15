@@ -76,10 +76,6 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           ACM_CERTIFICATE_ARN: ${{ secrets.ACM_CERTIFICATE_ARN }}
-          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
-          BREVO_SENDER_EMAIL: ${{ secrets.BREVO_SENDER_EMAIL }}
-          BREVO_SENDER_NAME: ${{ secrets.BREVO_SENDER_NAME }}
-          BREVO_VERIFY_EMAIL_TEMPLATE_ID: ${{ secrets.BREVO_VERIFY_EMAIL_TEMPLATE_ID }}
         run: |
           # Preserve the existing stack setting. A push never opts into all-R2 storage.
           export MEDIA_STORAGE_MODE
@@ -110,10 +106,6 @@ jobs:
               "SupabaseSecretKey": os.environ["SUPABASE_SECRET_KEY"],
               "JwtSecret": os.environ["JWT_SECRET"],
               "CertificateArn": os.environ["ACM_CERTIFICATE_ARN"],
-              "BrevoApiKey": os.environ["BREVO_API_KEY"],
-              "BrevoSenderEmail": os.environ["BREVO_SENDER_EMAIL"],
-              "BrevoSenderName": os.environ["BREVO_SENDER_NAME"],
-              "BrevoVerifyEmailTemplateId": os.environ["BREVO_VERIFY_EMAIL_TEMPLATE_ID"],
               "ProjectName": "inkfig",
           }
           path = Path(os.environ["RUNNER_TEMP"]) / "deploy-parameters.yaml"

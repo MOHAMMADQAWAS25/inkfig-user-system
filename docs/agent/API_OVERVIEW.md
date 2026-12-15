@@ -1,6 +1,6 @@
 # User API overview
 
-2026-12-15 - [INKFIG-ASYNC-MEDIA-SES-061](../collaboration/tasks/INKFIG-ASYNC-MEDIA-SES-061.md). No API changes. The email provider is chosen by EMAIL_PROVIDER and the sender is unchanged.
+2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). No API changes. The API uses EMAIL_SENDER_EMAIL and EMAIL_SENDER_NAME with SES. Signup, resend and password reset keep the existing validation and failure responses.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). GET /profiles/{user_id} includes section_counts with posts, saved and likes only when the authenticated viewer owns the profile. The owner response uses private, no-store.
 

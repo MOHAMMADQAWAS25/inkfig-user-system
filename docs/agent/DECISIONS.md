@@ -1,6 +1,6 @@
 # User-system decisions
 
-2026-12-15 - [INKFIG-ASYNC-MEDIA-SES-061](../collaboration/tasks/INKFIG-ASYNC-MEDIA-SES-061.md). Keep Brevo and its existing egress until the Ireland SES identity, sandbox exit, suppression and simulator checks pass. No automatic fallback on a send timeout.
+2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). Use the user API execution role for ses:SendEmail on the verified mail identity with a sender condition. Preserve account suppression for hard bounces and complaints. Do not retry an ambiguous send through another provider.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). Count visible works in the existing profile query to avoid loading all three galleries or counting just the first page.
 
@@ -26,7 +26,7 @@ source and cited feature docs specify current behavior.
 - Registration primary email: eight digits@students.hebron.edu or valid @hebron.edu;
   required full name/10-digit phone/gender/past DOB/password+confirmation.
   Backend validates; [DTO](../../src/entities/dto/registration.py).
-- Account activation requires emailed code verification. Brevo sending happens backend-side.
+- Account activation requires emailed code verification. The user API sends codes via SES.
 - Roles: viewer, user, supervisor, admin, system_administrator; permissions are separate.
   [Role enum](../../src/entities/enums/role.py), authorization dependency and administration service.
   New ordinary accounts start user; admin cannot grant/administer equal/higher hierarchy

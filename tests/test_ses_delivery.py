@@ -4,25 +4,25 @@ import pytest
 
 from src.entities.exceptions.registration import EmailDeliveryError
 from src.infrastructure.config.settings import Settings
-from src.infrastructure.integrations.brevo_email import BrevoVerificationEmailGateway
 from src.infrastructure.integrations.ses_email import SesVerificationEmailGateway
 from src.interface.dependencies.email import verification_email
 
 
-def test_brevo_remains_default() -> None:
-    assert isinstance(verification_email(Settings(
-        brevo_api_key="stub", brevo_sender_email="test@example.org", brevo_verify_email_template_id=1,
-    )), BrevoVerificationEmailGateway)
+@pytest.mark.parametrize("sender", ["", "sender@example.org\r\nBcc: user@example.org"])
+def test_ses_requires_a_sender(sender: str) -> None:
+    with pytest.raises(RuntimeError, match="verified sender"):
+        verification_email(Settings(email_sender_email=sender))
 
 
 @pytest.mark.asyncio
 async def test_ses_registration_reset_and_delivery_error() -> None:
-    gateway = verification_email(Settings(email_provider="ses", brevo_sender_email="test@example.org"))
+    gateway = verification_email(Settings(email_sender_email="test@example.org"))
     assert isinstance(gateway, SesVerificationEmailGateway)
     client = Mock()
     with patch("src.infrastructure.integrations.ses_email._client", return_value=client):
         await gateway.send_verification_code("user@example.org", "<test>", "012345", 10)
         data = client.send_email.call_args.kwargs
+        assert data["FromEmailAddress"] == "InkFig <test@example.org>"
         assert data["Destination"] == {"ToAddresses": ["user@example.org"]}
         body = data["Content"]["Simple"]["Body"]
         assert "&lt;test&gt;" in body["Html"]["Data"] and "012345" in body["Text"]["Data"]

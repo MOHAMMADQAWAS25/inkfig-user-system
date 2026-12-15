@@ -1,6 +1,6 @@
 # Screens supported by the user backend
 
-2026-12-15 - [INKFIG-ASYNC-MEDIA-SES-061](../collaboration/tasks/INKFIG-ASYNC-MEDIA-SES-061.md). The SES email includes the InkFig logo and escaped user name, the code, purpose and lifetime in HTML and plain text.
+2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). No UI changes. Signup and password reset email templates include the InkFig logo, escaped name, purpose, code and expiry, with a plain text alternative.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). The owner's private profile tabs display all totals on entry. Other profiles keep the existing public layout.
 

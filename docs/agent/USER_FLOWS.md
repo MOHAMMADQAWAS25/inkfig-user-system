@@ -1,6 +1,6 @@
 # User-service end-to-end flows
 
-2026-12-15 - [INKFIG-ASYNC-MEDIA-SES-061](../collaboration/tasks/INKFIG-ASYNC-MEDIA-SES-061.md). To switch, explicitly set EmailProvider to ses. Verify sending before detaching the VPC or retiring Brevo egress. Revert the parameter while the previous egress exists.
+2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). Only the user API sends verification and password reset codes. Test both templates with the SES mailbox simulator in Ireland, then check the live profile search for database access. No fixed IP is required.
 
 2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). On profile entry load just the selected gallery. Successful likes, saves and deletions adjust private counts without opening the affected tabs.
 
@@ -15,7 +15,7 @@ Updated: 2026-11-15. [Contracts](API_OVERVIEW.md); service/controller source is 
 
 ## Registration and verification
 1. Visitor submits required university email/profile/password+confirmation.
-2. Backend validates uniqueness/format and prepares pending verification, sends Brevo code.
+2. Backend validates uniqueness/format and prepares pending verification, sends the code through SES.
 3. User enters code; verify hash/expiry/attempt limit before account activation.
 4. Resend observes cooldown + five-codes/hour policy; errors/cooldown are not new account creation.
 5. No pending challenge404 is distinct from existing-account409 or wrong/expired code.

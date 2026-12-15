@@ -28,11 +28,8 @@ class Settings(BaseSettings):
     refresh_cookie_name: str = "inkfig_refresh"
     cookie_domain: str | None = None
     cookie_secure: bool = False
-    email_provider: Literal["brevo", "ses"] = "brevo"
-    brevo_api_key: str = ""
-    brevo_sender_email: str = ""
-    brevo_sender_name: str = "InkFig"
-    brevo_verify_email_template_id: int = 0
+    email_sender_email: str = ""
+    email_sender_name: str = "InkFig"
     verification_code_ttl_minutes: int = 10
     verification_max_attempts: int = 5
     verification_resend_cooldown_seconds: int = 60

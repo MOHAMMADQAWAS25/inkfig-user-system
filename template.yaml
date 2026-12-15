@@ -55,25 +55,12 @@ Parameters:
   CertificateArn:
     Type: String
     Description: ACM certificate ARN for user-api.inkfig-hu.com in the deployment region.
-  EmailProvider:
+  EmailSenderEmail:
     Type: String
-    Default: brevo
-    AllowedValues: [brevo, ses]
-  BrevoApiKey:
-    Type: String
-    NoEcho: true
-  BrevoSenderEmail:
-    Type: String
-  BrevoSenderName:
+    Default: no-reply@mail.inkfig-hu.com
+  EmailSenderName:
     Type: String
     Default: InkFig
-  BrevoVerifyEmailTemplateId:
-    Type: Number
-  BrevoEgressStackName:
-    Type: String
-    Default: ""
-    AllowedPattern: '^([A-Za-z][A-Za-z0-9-]*)?$'
-    Description: Name of the fixed-IP network stack after its NAT gateway is enabled.
   ProjectName:
     Type: String
     Default: inkfig
@@ -112,11 +99,6 @@ Globals:
         REFRESH_COOKIE_NAME: inkfig_refresh
         COOKIE_DOMAIN: inkfig-hu.com
         COOKIE_SECURE: true
-        EMAIL_PROVIDER: !Ref EmailProvider
-        BREVO_API_KEY: !If [UseSes, "", !Ref BrevoApiKey]
-        BREVO_SENDER_EMAIL: !Ref BrevoSenderEmail
-        BREVO_SENDER_NAME: !Ref BrevoSenderName
-        BREVO_VERIFY_EMAIL_TEMPLATE_ID: !Ref BrevoVerifyEmailTemplateId
         VERIFICATION_CODE_TTL_MINUTES: 10
         VERIFICATION_MAX_ATTEMPTS: 5
         VERIFICATION_RESEND_COOLDOWN_SECONDS: 60
@@ -127,10 +109,6 @@ Globals:
         PASSWORD_RESET_TOKEN_TTL_MINUTES: 10
         WEBSOCKET_PUBLIC_URL: !Sub "wss://${NotificationWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/production"
         WEBSOCKET_MANAGEMENT_ENDPOINT: !Sub "https://${NotificationWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/production"
-
-Conditions:
-  UseSes: !Equals [!Ref EmailProvider, ses]
-  UseBrevoFixedEgress: !Not [!Equals [!Ref BrevoEgressStackName, ""]]
 
 Resources:
   NotificationWebSocketApi:
@@ -251,15 +229,10 @@ Resources:
       FunctionName: !Sub "${AWS::StackName}-api"
       CodeUri: .
       Handler: src.lambda_handler.handler
-      VpcConfig: !If
-        - UseBrevoFixedEgress
-        - SubnetIds:
-            Fn::Split:
-              - ","
-              - Fn::ImportValue: !Sub "${BrevoEgressStackName}-SubnetIds"
-          SecurityGroupIds:
-            - Fn::ImportValue: !Sub "${BrevoEgressStackName}-SecurityGroupId"
-        - !Ref AWS::NoValue
+      Environment:
+        Variables:
+          EMAIL_SENDER_EMAIL: !Ref EmailSenderEmail
+          EMAIL_SENDER_NAME: !Ref EmailSenderName
       Tags:
         Project: !Ref ProjectName
         Service: user-system
@@ -271,7 +244,7 @@ Resources:
               Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/mail.inkfig-hu.com"
               Condition:
                 StringEquals:
-                  ses:FromAddress: !Ref BrevoSenderEmail
+                  ses:FromAddress: !Ref EmailSenderEmail
             - Effect: Allow
               Action: execute-api:ManageConnections
               Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${NotificationWebSocketApi}/production/POST/@connections/*"

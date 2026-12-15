@@ -3,7 +3,7 @@ Updated: 2026-11-15. This is an index, not a duplicate service specification.
 
 | Repository | Responsibility and authoritative contracts | Dependencies |
 | --- | --- | --- |
-| [inkfig-user-system](../../../inkfig-user-system/README.md) | Identity, sessions, profiles/follows, settings, roles, reports, notification tickets/connections. Routes and DTOs in src/interface/api and src/entities/dto. | Supabase PostgreSQL/storage, Brevo, API Gateway WebSocket |
+| [inkfig-user-system](../../../inkfig-user-system/README.md) | Identity, sessions, profiles/follows, settings, roles, reports, notification tickets/connections. Routes and DTOs in src/interface/api and src/entities/dto. | Supabase PostgreSQL/storage, Amazon SES, API Gateway WebSocket |
 | [inkfig-main-system](../../../inkfig-main-system/README.md) | Works/feed/search/related images, exhibitions/submissions/ratings/leaderboards. Routes in src/interface/api/routes; DTOs in src/entities/dto; SQL in src/infrastructure/repositories. | User identity/permissions/shared JWT contract, shared PostgreSQL, Supabase storage, Voyage, user WebSocket API |
 | [inkfig-user-FE](../../../inkfig-user-FE/README.md) | React UI, routes, localization, responsive layouts. AppRouter.tsx and feature API clients consume the two backend contracts. | User API and main API; Cloudflare Worker static assets |
 
