@@ -4664,3 +4664,73 @@ No migration required. Read-only aggregates use the existing visibility view and
 
 ### Notes
 Likes on the profile tab count artworks the owner liked. The header still counts likes received.
+
+## 2026-12-15 - Background media publication, main API hosting and SES preparation
+
+### Request
+
+Separate upload processing from browsing, preserve the watermark consumer, prepare SES and move only the main HTTP API if the candidate passes testing under the monthly estimate.
+
+### Changes
+
+- Web uploads keep their existing direct storage transfers, then request work processing and poll for a final decision. Existing clients can publish synchronously.
+- Image, video and watermark queues have separate consumers limited to two concurrent SQS invocations each. Recheck account, permission, owner and restrictions before processing.
+- Keep the current email provider while SES domain verification and production approval are outstanding. Preserve the NAT and existing network path.
+- The main API hostname now maps to the tested private EC2 integration through API Gateway. Keep the previous main Lambda as fallback.
+
+### Repositories
+
+- `inkfig-user-system` adds selectable transactional email delivery.
+- `inkfig-main-system` owns the job store, workers, migration and API origin.
+- `inkfig-user-FE` tracks background publication and serves the email logo.
+
+### Files
+
+- `src/infrastructure/integrations/ses_email.py` implements signup and password reset mail.
+- `src/interface/dependencies/email.py`, `src/interface/dependencies/registration.py`, `src/interface/dependencies/password_reset.py`, `src/infrastructure/config/settings.py` and `template.yaml` select the provider.
+- `tests/test_ses_delivery.py` covers delivery.
+- `docs/agent/` and `docs/collaboration/tasks/INKFIG-ASYNC-MEDIA-SES-061.md` record the handoff.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required in this repository. The main backend owns 050.
+
+### Permissions and scope
+
+- The backend checks `works.upload` and ownership for job submission and status. Another owner receives 404. Workers check active and verified accounts, existing work rules and participation eligibility. No new application permissions.
+- SES SendEmail is restricted to the configured sender. The EC2 host reads the main Lambda release and its configuration, sends jobs and has no public inbound application or SSH rule.
+
+### Frontend
+
+No frontend changes in this repository.
+
+### Verification
+
+- [passed] user backend mypy and pytest, 181 tests.
+- [passed] main backend mypy and pytest, 388 passed and four skipped.
+- [passed] SAM validation of both backends and CloudFormation lint on main and EC2.
+- [passed] npm test, 126 Node and 645 Vitest tests. npm run build completed with the existing large chunk warning.
+- [passed] SQL ownership, duplicate, retry and stale generation checks in a rolled-back transaction. Stale SQS deliveries returned successfully in both workers.
+- [passed] English and Arabic homepage and guest profile redirects. Both health endpoints responded successfully.
+- [passed] EC2 restart, private connectivity, anonymous feed, CORS, invalid credentials and anonymous upload denial. The test origin returned 503 during first boot before it was ready.
+- [not run] live signed-in upload and real email delivery. The DNS identity remains pending.
+
+### Deployment
+
+- Applied 050 before enabling the new main jobs. Released both backends directly via CloudFormation, and the web via Wrangler. No CI deployment.
+- Retain Brevo and its egress. Verify SES DNS, suppression, simulator and production access before switching providers. Keep the user API on Lambda.
+- Use EC2_MIGRATION.md for the host restart and TestedOriginApiId rollback. A later SAM update alone does not restart the EC2 app.
+
+### Git
+
+- Branch: `feat/async-media-ses-1215` to `main`
+- Commit: `53d0459`
+- Push: successful
+
+### Notes
+
+The EC2 estimate excludes traffic, variable service usage and tax. A single instance has no automatic host failover. A browser reload stops the current toast and polling. The server can finish the queued work after the tab closes.
