@@ -4734,3 +4734,68 @@ No frontend changes in this repository.
 ### Notes
 
 The EC2 estimate excludes traffic, variable service usage and tax. A single instance has no automatic host failover. A browser reload stops the current toast and polling. The server can finish the queued work after the tab closes.
+
+## 2026-12-15 - Switch InkFig transactional email to Amazon SES and retire Brevo egress
+
+### Request
+
+Use Amazon SES for user email and remove the Brevo integration and dedicated NAT gateway.
+
+### Changes
+
+- Switched the production user API to SES in Ireland and detached its VPC after verifying identity, DKIM, production access, sending and suppression.
+- Verified simulator sends and profile database access before deleting the dedicated egress stack. Confirmed the VPC and Elastic IP are gone.
+- Removed the Brevo adapter, fixed-IP template, provider toggle and Brevo parameters from runtime and deployment. Kept the existing OTP rules, sender, templates and authorization.
+
+### Repositories
+
+- `inkfig-user-system` handles the SES integration, deployment settings, tests and operations notes.
+
+### Files
+
+- `src/interface/dependencies/email.py` and `src/infrastructure/config/settings.py` select SES with provider-neutral sender settings.
+- Removed `src/infrastructure/integrations/brevo_email.py`, `infrastructure/brevo-egress.yaml` and `tests/test_brevo_email.py`.
+- `template.yaml`, `.env.example` and `.github/workflows/deploy.yml` remove dependency on Brevo secrets and network imports.
+- `tests/test_ses_delivery.py` checks sender handling and both message types.
+- `docs/agent/`, `docs/collaboration/RELATED_REPOS.md` and `docs/collaboration/tasks/INKFIG-SES-ONLY-065.md` document the cutover.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+- The API execution role uses `ses:SendEmail` scoped to the verified mail identity and configured From address. No new user permissions. Backend validation, cooldown and attempt limits remain in force for registration and password recovery.
+
+### Frontend
+
+No frontend changes
+
+### Verification
+
+- [passed] python -m mypy src tests (133 files)
+- [passed] python -m pytest -q (181 tests)
+- [passed] sam validate --lint and sam build for eu-west-1
+- [passed] git diff --cached --check
+- [passed] SES simulator accepted signup and reset messages using the API role before and after the final deployment. Temporary checks removed.
+- [passed] Production user and main health, profile search, expected 422 on empty signup, resend and password reset requests. Deployed Python sources matched the checkout.
+- [passed] CloudFormation DELETE_COMPLETE on dedicated egress, no allocated EIP or VPC remaining. All three user functions active without Brevo settings or VPC attachment.
+- [not run] Real recipient inbox delivery — used only the AWS simulator.
+
+### Deployment
+
+- Deployed user backend directly in eu-west-1. SAM sets EMAIL_SENDER_EMAIL and EMAIL_SENDER_NAME on the API. No database, frontend or main backend release.
+
+### Git
+
+- Branch: `feat/ses-only-1215` to `main`
+- Commit: `a5b8f1f`
+- Push: successful
+
+### Notes
+
+The external Brevo account and DNS records were left intact. Preserve SES sender settings during any future rollback. The old egress exports no longer exist.
