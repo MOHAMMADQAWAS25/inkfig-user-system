@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import pytest
@@ -35,3 +36,38 @@ async def test_ses_registration_reset_and_delivery_error() -> None:
             await gateway.send_password_reset_code("user@example.org", "User", "234567", 5)
         assert "private" not in str(exc.value)
         assert client.send_email.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_all_ses_messages_share_the_inkfig_card() -> None:
+    gateway = SesVerificationEmailGateway("test@example.org", "InkFig")
+    recipient = "user@example.org"
+    deadline = datetime(2026, 12, 15, 18, 30, tzinfo=timezone(timedelta(hours=2)))
+    client = Mock()
+    with patch("src.infrastructure.integrations.ses_email._client", return_value=client):
+        await gateway.send_verification_code(recipient, "Test", "012345", 10)
+        await gateway.send_password_reset_code(recipient, "Test", "234567", 5)
+        await gateway.send_account_status(recipient, False, "<test> & سبب", 1, deadline)
+        await gateway.send_account_status(recipient, False, "Reason", None, None)
+        await gateway.send_account_status(recipient, True, "old reason", 1, deadline)
+
+    messages = [call.kwargs["Content"]["Simple"]["Body"] for call in client.send_email.call_args_list]
+    assert len(messages) == 5
+    for index, message in enumerate(messages):
+        html, text = message["Html"]["Data"], message["Text"]["Data"]
+        assert html.count('src="https://inkfig-hu.com/email-logo.png"') == 1
+        assert "background:#171d11" in html and "border:1px solid #617d2b" in html
+        assert ("letter-spacing:7px" in html) == (index < 2)
+        if index >= 2:
+            assert 'lang="ar" dir="rtl"' in html and 'lang="en" dir="ltr"' in html
+            assert "حساب" in text and "<div" not in text
+    timed, permanent, restored = messages[2:]
+    assert "&lt;test&gt; &amp; سبب" in timed["Html"]["Data"]
+    assert "<test> & سبب" in timed["Text"]["Data"]
+    for part in ("Html", "Text"):
+        assert "2026-12-15 16:30 UTC" in timed[part]["Data"]
+        assert "1 hour." in timed[part]["Data"]
+        assert "until an administrator lifts it" in permanent[part]["Data"]
+        assert "UTC" not in permanent[part]["Data"]
+        assert "Other restrictions" in restored[part]["Data"]
+        assert "old reason" not in restored[part]["Data"] and "UTC" not in restored[part]["Data"]

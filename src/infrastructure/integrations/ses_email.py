@@ -1,6 +1,6 @@
 """Transactional SES delivery. Codes, cooldowns and expiry belong to the services."""
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from html import escape
 from typing import Any
@@ -17,6 +17,16 @@ def _client() -> Any:
     return boto3.client("sesv2", config=Config(
         connect_timeout=3, read_timeout=7, retries={"total_max_attempts": 1},
     ))
+
+
+def _inkfig_card(intro: str, highlight: str, footer: str, *, code: bool = False) -> str:
+    emphasis = "font-size:32px;letter-spacing:7px" if code else "font-size:20px"
+    return f"""<div style="max-width:540px;padding:32px;margin:auto;background:#171d11;
+color:#fffdf0;font:16px/1.55 Arial,sans-serif;border-radius:14px;overflow-wrap:anywhere">
+<img src="https://inkfig-hu.com/email-logo.png" width="128" alt="InkFig">
+{intro}<div style="text-align:center;{emphasis};
+font-weight:bold;padding:16px;background:#10140c;border:1px solid #617d2b;
+border-radius:12px">{escape(highlight)}</div>{footer}</div>"""
 
 
 class SesVerificationEmailGateway:
@@ -43,25 +53,37 @@ class SesVerificationEmailGateway:
         intro = f"Hello {name}, use this code to {purpose}."
         footer = (f"This code expires in {minutes} minutes. Never share your code. "
                   "If you did not request it, you can ignore this email.")
-        html = f"""<div style="max-width:540px;padding:32px;margin:auto;background:#171d11;
-color:#fffdf0;font:16px/1.55 Arial,sans-serif;border-radius:14px">
-<img src="https://inkfig-hu.com/email-logo.png" width="128" alt="InkFig">
-<p>{escape(intro)}</p><div style="text-align:center;font-size:32px;letter-spacing:7px;
-font-weight:bold;padding:16px;background:#10140c;border:1px solid #617d2b;
-border-radius:12px">{escape(code)}</div><p>{escape(footer)}</p></div>"""
+        html = _inkfig_card(f"<p>{escape(intro)}</p>", code, f"<p>{escape(footer)}</p>", code=True)
 
         await self._deliver(address, subject, html, f"{intro}\n\n{code}\n\n{footer}")
 
     async def send_account_status(self, address: str, active: bool, reason: str | None,
                                   duration_hours: int | None, expires_at: datetime | None) -> None:
         subject = "InkFig account restored" if active else "InkFig account suspended"
-        body = ("Your account is active again. Other restrictions may still apply.\nتم تفعيل حسابك مجددًا. قد تبقى قيود أخرى."
-                if active else "Your InkFig account is suspended. You cannot sign in.\nتم تعليق حسابك ولا يمكنك تسجيل الدخول."
-                f"\nReason / السبب\n{reason}")
-        if not active:
-            body += (f"\nDuration / المدة: {duration_hours} h\nExpires / ينتهي: {expires_at.isoformat()}"
-                     if expires_at else "\nUntil lifted by an administrator / حتى يرفعه المسؤول")
-        await self._deliver(address, subject, f'<div dir="auto">{escape(body).replace(chr(10), "<br>")}</div>', body)
+        if active:
+            status = "Account restored · تم تفعيل الحساب"
+            english = "You can sign in to InkFig again. Other restrictions may still apply."
+            arabic = "يمكنك تسجيل الدخول إلى InkFig مجددًا. قد تبقى قيود أخرى."
+        else:
+            status = "Account suspended · تم تعليق الحساب"
+            english = "You cannot sign in while your InkFig account is suspended."
+            arabic = "لا يمكنك تسجيل الدخول إلى InkFig أثناء تعليق حسابك."
+            if expires_at is None:
+                english += " The suspension remains until an administrator lifts it."
+                arabic += " يستمر التعليق حتى يرفعه المسؤول."
+            else:
+                end = expires_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                if duration_hours:
+                    english += f" Duration: {duration_hours} {'hour' if duration_hours == 1 else 'hours'}."
+                    arabic += f" المدة: {duration_hours} ساعة."
+                english += f" Access resumes at {end}."
+                arabic += f" ينتهي التعليق في {end}."
+        details = f'<p lang="en" dir="ltr">{english}</p><p lang="ar" dir="rtl">{arabic}</p>'
+        body = f"{status}\n\n{english}\n\n{arabic}"
+        if not active and reason:
+            details += f'<strong>Reason / السبب</strong><p dir="auto">{escape(reason)}</p>'
+            body += f"\n\nReason / السبب\n{reason}"
+        await self._deliver(address, subject, _inkfig_card("", status, details), body)
 
     async def _deliver(self, address: str, subject: str, html: str, body: str) -> None:
         def deliver() -> None:
