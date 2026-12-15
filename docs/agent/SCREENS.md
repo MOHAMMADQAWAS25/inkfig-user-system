@@ -1,5 +1,7 @@
 # Screens supported by the user backend
 
+2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). The owner's private profile tabs display all totals on entry. Other profiles keep the existing public layout.
+
 2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). System Administration user row restrictions dialog covers all five controls. The reviewer menu adds all exhibitions for administrator roles. Reports retains its existing reporter restriction.
 
 2026-12-15 — System Administration → User Management has a pencil beside each eligible account. The localized dialog fetches profile details on demand. Self edits stay in Settings.

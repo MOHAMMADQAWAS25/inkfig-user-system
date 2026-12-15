@@ -1,5 +1,7 @@
 # User-system decisions
 
+2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). Count visible works in the existing profile query to avoid loading all three galleries or counting just the first page.
+
 2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). The global submission block only stops new entries and retries. It does not hide existing entries or affect votes. Keep the single-event block separate and retain its visibility and voting behavior.
 
 2026-12-15 — Reuse Settings validation and persistence. The server checks the active actor and grant from PostgreSQL, holds shared role locks and applies the existing account hierarchy before either operation.

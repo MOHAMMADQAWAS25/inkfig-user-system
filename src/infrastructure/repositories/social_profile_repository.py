@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.entities.dto.social_profile import (
     ProfileAccountSummary,
     ProfileSearchResult,
+    ProfileSectionCounts,
     PublicProfileResponse,
 )
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
@@ -72,6 +73,24 @@ class SqlAlchemySocialProfileRepository:
                          from inkfig_internal.visible_works w join work_likes l on l.work_id = w.work_id join user_accounts la on la.user_id = l.user_id
                          where w.owner_user_id = p.user_id
                            and w.status = 'published' and la.account_status = 'active') as like_count,
+                        case when p.user_id = :viewer_user_id then (
+                            select count(*) from inkfig_internal.visible_works w
+                            where w.owner_user_id = p.user_id and w.status = 'published'
+                        ) end as post_count,
+                        case when p.user_id = :viewer_user_id then (
+                            select count(*) from work_saves s
+                            join inkfig_internal.visible_works w on w.work_id = s.work_id
+                            join user_accounts artist on artist.user_id = w.owner_user_id
+                            where s.user_id = p.user_id and w.status = 'published'
+                              and artist.account_status = 'active'
+                        ) end as saved_count,
+                        case when p.user_id = :viewer_user_id then (
+                            select count(*) from work_likes l
+                            join inkfig_internal.visible_works w on w.work_id = l.work_id
+                            join user_accounts artist on artist.user_id = w.owner_user_id
+                            where l.user_id = p.user_id and w.status = 'published'
+                              and artist.account_status = 'active'
+                        ) end as liked_count,
                         exists (
                             select 1 from user_follows f
                             where f.follower_user_id = :viewer_user_id
@@ -96,7 +115,7 @@ class SqlAlchemySocialProfileRepository:
         )
         if row is None:
             return None
-        return PublicProfileResponse(
+        profile = PublicProfileResponse(
             user_id=row.user_id,
             full_name=row.full_name,
             avatar_url=self._storage.public_url(row.avatar_object_path)
@@ -108,6 +127,11 @@ class SqlAlchemySocialProfileRepository:
             is_following=row.is_following,
             is_self=row.user_id == viewer_user_id,
         )
+        if profile.is_self:
+            profile.section_counts = ProfileSectionCounts(
+                posts=row.post_count, saved=row.saved_count, likes=row.liked_count
+            )
+        return profile
 
     async def list_followers(
         self, profile_user_id: UUID, viewer_user_id: UUID, limit: int, offset: int

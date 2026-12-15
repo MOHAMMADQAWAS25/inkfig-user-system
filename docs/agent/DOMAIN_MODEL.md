@@ -1,5 +1,7 @@
 # Identity and community domain model
 
+2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). Section likes count the viewer's liked artworks. The header like_count still measures likes received. Exclude unpublished works and inactive artists.
+
 2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). User migration 031 adds publishing_blocked and participation_blocked on user_accounts with independent actor and time fields. Both default false. The main API reads locked rows during admission and publication.
 
 2026-12-15 — User migration 030 grants users.profile.edit to admin and system_administrator. No extra profile columns, directory fields or account security changes.

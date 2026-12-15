@@ -4,6 +4,8 @@ Start with [instructions](../../AGENTS.md) and [active handoff](../collaboration
 
 ## Latest operational checkpoint
 
+2026-12-15 - [INKFIG-PROFILE-TOTALS-055](../collaboration/tasks/INKFIG-PROFILE-TOTALS-055.md). The user API returns visible Posts, Saved and Likes totals to the owner on the existing profile request. No migration required.
+
 2026-12-15 - [INKFIG-ACCOUNT-RESTRICTIONS-031](../collaboration/tasks/INKFIG-ACCOUNT-RESTRICTIONS-031.md). Independent publishing and submission restrictions. Apply user migration 031 before releasing either backend, then release web.
 
 2026-12-15 — INKFIG-ADMIN-PROFILE-EDIT-030. Managed profile editing for administrators. Newly granted permissions appear after a fresh sign-in.

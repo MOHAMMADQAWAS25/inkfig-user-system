@@ -94,14 +94,18 @@ async def remove_avatar(
     return Response(status_code=204)
 
 
-@router.get("/{user_id}", response_model=PublicProfileResponse)
+@router.get("/{user_id}", response_model=PublicProfileResponse, response_model_exclude_unset=True)
 async def get_profile(
+    response: Response,
     user_id: UUID,
     principal: Annotated[Principal, Depends(require_permission("profile.read_own"))],
     service: Annotated[SocialProfileService, Depends(get_social_profile_service)],
 ) -> PublicProfileResponse:
     try:
-        return await service.get_profile(user_id, principal.user_id)
+        profile = await service.get_profile(user_id, principal.user_id)
+        if profile.is_self:
+            response.headers["Cache-Control"] = "private, no-store"
+        return profile
     except ProfileNotFoundError as error:
         raise HTTPException(404, "Profile not found.") from error
 

@@ -3,6 +3,12 @@ from uuid import UUID
 from pydantic import BaseModel
 
 
+class ProfileSectionCounts(BaseModel):
+    posts: int
+    saved: int
+    likes: int
+
+
 class PublicProfileResponse(BaseModel):
     user_id: UUID
     full_name: str
@@ -12,6 +18,7 @@ class PublicProfileResponse(BaseModel):
     like_count: int
     is_following: bool
     is_self: bool
+    section_counts: ProfileSectionCounts | None = None
 
 
 class ProfileAccountSummary(BaseModel):
