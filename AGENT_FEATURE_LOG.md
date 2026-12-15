@@ -4954,3 +4954,65 @@ Deployed the user service directly to AWS with existing configuration. Verified 
 ### Notes
 
 Email clients can choose to suppress remote images. InkFig is the logo alternative text.
+
+
+## 2026-12-15 - English-only transactional email templates
+
+### Request
+
+Use English for every InkFig email template.
+
+### Changes
+
+- Removed Arabic status text and labels from HTML and plain text account suspension and restoration messages.
+- Set the shared HTML card to English with left-to-right text. Kept verification, password reset, branding, deadlines and administrator-entered reasons intact.
+- In-app localization and delivery triggers remain unchanged.
+
+### Repositories
+
+- `inkfig-user-system` — transactional emails, tests and documentation.
+
+### Files
+
+- `src/infrastructure/integrations/ses_email.py` — English status notices and shared language metadata.
+- `tests/test_ses_delivery.py` — check all four email types, both suspension durations and preservation of escaped free text.
+- `docs/agent/PROJECT_STATE.md`, `docs/agent/USER_FLOWS.md`, `docs/collaboration/tasks/INKFIG-EMAIL-072.md` — English email contract.
+- `AGENT_FEATURE_LOG.md` — release verification.
+
+### API
+
+No API changes
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+No new permission. The backend still enforces users.status.manage and role hierarchy for administrator decisions. Automatic restoration uses the scheduled handler. Registration and reset retain recipient checks.
+
+### Frontend
+
+No frontend changes
+
+### Verification
+
+- [passed] python -m pytest -q — 193 passed, one opt-in database test skipped.
+- [passed] python -m mypy src tests — 136 files.
+- [passed] git diff --check and offline Chrome preview of all four templates with sample data.
+- [passed] Verified the AWS API and expiry package checksums and the live user health endpoint.
+- [not run] Delivery to a real inbox. Tested SES payloads using mocks.
+
+### Deployment
+
+Released the user stack directly to AWS with existing settings. Verified the one-minute expiry schedule. No other service needs deployment.
+
+### Git
+
+- Branch: `feat/english-emails-072` to `main`
+- Commit: `64cb513`
+- Push: successful
+
+### Notes
+
+Names and free-text suspension reasons retain their original language.
