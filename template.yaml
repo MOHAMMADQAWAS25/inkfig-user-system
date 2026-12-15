@@ -55,6 +55,10 @@ Parameters:
   CertificateArn:
     Type: String
     Description: ACM certificate ARN for user-api.inkfig-hu.com in the deployment region.
+  EmailProvider:
+    Type: String
+    Default: brevo
+    AllowedValues: [brevo, ses]
   BrevoApiKey:
     Type: String
     NoEcho: true
@@ -108,7 +112,8 @@ Globals:
         REFRESH_COOKIE_NAME: inkfig_refresh
         COOKIE_DOMAIN: inkfig-hu.com
         COOKIE_SECURE: true
-        BREVO_API_KEY: !Ref BrevoApiKey
+        EMAIL_PROVIDER: !Ref EmailProvider
+        BREVO_API_KEY: !If [UseSes, "", !Ref BrevoApiKey]
         BREVO_SENDER_EMAIL: !Ref BrevoSenderEmail
         BREVO_SENDER_NAME: !Ref BrevoSenderName
         BREVO_VERIFY_EMAIL_TEMPLATE_ID: !Ref BrevoVerifyEmailTemplateId
@@ -124,6 +129,7 @@ Globals:
         WEBSOCKET_MANAGEMENT_ENDPOINT: !Sub "https://${NotificationWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/production"
 
 Conditions:
+  UseSes: !Equals [!Ref EmailProvider, ses]
   UseBrevoFixedEgress: !Not [!Equals [!Ref BrevoEgressStackName, ""]]
 
 Resources:
@@ -260,6 +266,12 @@ Resources:
         Environment: !Ref Environment
       Policies:
         - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/mail.inkfig-hu.com"
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref BrevoSenderEmail
             - Effect: Allow
               Action: execute-api:ManageConnections
               Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${NotificationWebSocketApi}/production/POST/@connections/*"

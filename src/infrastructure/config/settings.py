@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     refresh_cookie_name: str = "inkfig_refresh"
     cookie_domain: str | None = None
     cookie_secure: bool = False
+    email_provider: Literal["brevo", "ses"] = "brevo"
     brevo_api_key: str = ""
     brevo_sender_email: str = ""
     brevo_sender_name: str = "InkFig"

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.app.services.registration_service import RegistrationService
 from src.infrastructure.config.settings import Settings, get_settings
 from src.infrastructure.db.postgres.session import get_database_session
-from src.infrastructure.integrations.brevo_email import BrevoVerificationEmailGateway
+from src.interface.dependencies.email import verification_email
 from src.infrastructure.security.passwords import Pbkdf2PasswordHasher
 from src.infrastructure.repositories.user_profile_repository import (
     SqlAlchemyUserProfileRepository,
@@ -27,12 +27,7 @@ def get_registration_service(
     avatar_storage = avatar_storage_for(settings)
     return RegistrationService(
         profile_repository=SqlAlchemyUserProfileRepository(session),
-        email_gateway=BrevoVerificationEmailGateway(
-            settings.brevo_api_key,
-            settings.brevo_sender_email,
-            settings.brevo_sender_name,
-            settings.brevo_verify_email_template_id,
-        ),
+        email_gateway=verification_email(settings),
         password_hasher=Pbkdf2PasswordHasher(),
         hash_secret=settings.jwt_secret,
         code_ttl_minutes=settings.verification_code_ttl_minutes,
