@@ -5016,3 +5016,66 @@ Released the user stack directly to AWS with existing settings. Verified the one
 ### Notes
 
 Names and free-text suspension reasons retain their original language.
+
+## 2026-12-16 - Prevent assigning Viewer to registered accounts
+
+### Request
+
+Remove Viewer as a destination for role changes for both administrator roles.
+
+### Changes
+
+- Exclude Viewer from new assignments while retaining filter and display support for existing accounts.
+- Keep existing Viewer accounts eligible for reassignment. Preserve hierarchy, permission checks and self-management restrictions.
+- Leave registration, guest access, sessions for unchanged accounts and existing role records untouched.
+
+### Repositories
+
+- `inkfig-user-system`: narrow request validation and guard the administration service.
+- `inkfig-user-FE`: separate manageable roles from available choices.
+
+### Files
+
+- `src/entities/dto/administration.py`: constrain the request and OpenAPI enum.
+- `src/app/services/administration_service.py`: deny Viewer for internal callers too.
+- `tests/test_role_assignment.py`: cover both administrator roles and valid reassignment.
+- `docs/agent/PROJECT_STATE.md` and `docs/collaboration/tasks/INKFIG-ROLE-089.md`: release and handoff.
+
+### API
+
+- `PATCH /api/v1/admin/users/{user_id}/role`: authenticated and authorized requests with role viewer return 422 before a role write. Other valid values still require the hierarchy checks. Response shape and role filter are unchanged.
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+- Backend validates users.role.manage or system.manage, restricts administrators to lower roles and prevents self changes. Neither administrator level can assign Viewer. No new permissions.
+
+### Frontend
+
+The English and Arabic administration directory retains the Viewer filter. An existing Viewer shows a disabled current option and can be changed to a permitted account role. Existing confirmation, navigation and error handling remain.
+
+### Verification
+
+- [passed] python -m pytest -q — 197 passed and one opt-in restriction database test skipped.
+- [passed] python -m mypy src tests — 137 files.
+- [passed] sam build and npm.cmd run build — frontend large chunk warning remains.
+- [passed] npm.cmd test -- --maxWorkers=2 — 129 Node and 703 Vitest tests.
+- [passed] Local Chrome with simulated accounts for both administrator roles in English and Arabic.
+- [not run] Live account mutation — verified the role-change contract without changing accounts.
+
+### Deployment
+
+Direct release to AWS user API and Cloudflare frontend. No environment or migration changes.
+
+### Git
+
+- Branch: `feat/role-assignment-089` to `main`
+- Commit: `d26f8b2`
+- Push: successful
+
+### Notes
+
+Older clients can still show Viewer as an option. The API rejects that change. No Flutter release.

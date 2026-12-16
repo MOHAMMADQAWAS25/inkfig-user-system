@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-16 - [INKFIG-ROLE-089](../collaboration/tasks/INKFIG-ROLE-089.md). Existing Viewer accounts can be identified and reassigned. Both administrator roles are prevented from assigning Viewer.
+
 2026-12-15 - [INKFIG-EMAIL-072](../collaboration/tasks/INKFIG-EMAIL-072.md). All four InkFig SES templates use English in their subjects, HTML and plain text. Names and moderator-entered reasons retain their original language. In-app notifications still support Arabic and English.
 
 2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). Shared DB requires user 032 and main 053. EventBridge Scheduler invokes the user expiry Lambda once per minute. Account changes use SES.
