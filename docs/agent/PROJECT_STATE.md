@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-16 - [INKFIG-REPORTS-100](../collaboration/tasks/INKFIG-REPORTS-100.md). User migration 034 replaces Reviewed with pending queues and action history. Reports share live totals. Exhibition removal uses its own permission and workflow. No reporter outcome notices.
+
 2026-12-16 - [INKFIG-RESTRICTIONS-094](../collaboration/tasks/INKFIG-RESTRICTIONS-094.md). Protect owner deactivation and signup during restriction changes.
 
 2026-12-16 - [INKFIG-SESSION-093](../collaboration/tasks/INKFIG-SESSION-093.md). Enforce live session state and disconnect revoked sockets.
