@@ -2,7 +2,7 @@ import logging
 from src.entities.dto.administration import ReportingRestriction as ReportingRestriction
 from src.infrastructure.repositories.restriction_events import deliver_restriction, record_restriction, same_duration
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NoReturn
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -16,6 +16,9 @@ from src.infrastructure.integrations.notification_realtime import (
     publish_reports_changed,
 )
 from src.interface.dependencies.authorization import Principal, require_permission
+from src.app.services.administration_service import AdministrationService
+from src.entities.dto.administration import ChangeStatusRequest
+from src.interface.api.routes.administration import change_status, service as administration_service
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 ReasonCode = Literal["harassment", "hate_speech", "explicit_content", "violence", "spam", "copyright", "impersonation", "other"]
@@ -45,7 +48,7 @@ class CreateReportRequest(BaseModel):
 
 
 class ReviewReportRequest(BaseModel):
-    status: Literal["reviewed", "dismissed", "actioned"]
+    status: Literal["reviewed", "dismissed"]
     notes: str | None = Field(default=None, max_length=2000)
 
 
@@ -62,6 +65,7 @@ class ReportItem(BaseModel):
     target_work_title: str | None
     target_work_available: bool = False
     target_work_published: bool = False
+    target_user_active: bool = True
     reason_code: str
     details: str | None
     status: str
@@ -219,12 +223,14 @@ async def list_reports(
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
                coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title,
                coalesce(visible.work_id is not null and work_owner.account_status='active',false) target_work_available,
-               coalesce(w.status='published',false) target_work_published
+               coalesce(w.status='published',false) target_work_published,
+               coalesce(target_account.account_status='active',false) target_user_active
         from content_reports r
         left join user_profiles reporter on reporter.user_id=r.reporter_user_id
         left join user_accounts reporter_account on reporter_account.user_id=r.reporter_user_id
         left join user_roles reporter_role on reporter_role.user_id=r.reporter_user_id
         left join user_profiles target on target.user_id=r.target_user_id
+        left join user_accounts target_account on target_account.user_id=r.target_user_id
         left join works w on w.work_id=r.target_work_id
         left join inkfig_internal.visible_works visible on visible.work_id=w.work_id
         left join user_accounts work_owner on work_owner.user_id=w.owner_user_id
@@ -239,9 +245,50 @@ async def list_reports(
 @router.patch("/{report_id}", status_code=204)
 async def review_report(report_id: UUID, request: ReviewReportRequest, principal: Annotated[Principal, Depends(require_permission("reports.manage"))], session: Annotated[AsyncSession, Depends(get_database_session)]) -> Response:
     notes = " ".join(request.notes.split()) if request.notes else None
-    result = await session.execute(text("update content_reports set status=:status,reviewer_user_id=:reviewer,reviewer_notes=:notes,reviewed_at=now() where report_id=:report_id returning report_id"), {"status": request.status, "reviewer": principal.user_id, "notes": notes, "report_id": report_id})
+    result = await session.execute(text("""
+        update content_reports set status=:status, reviewer_user_id=:reviewer,
+            reviewer_notes=:notes, reviewed_at=now()
+        where report_id=:report_id and (status='pending' or (status='reviewed' and :status='dismissed'))
+        returning report_id
+    """), {"status": request.status, "reviewer": principal.user_id, "notes": notes, "report_id": report_id})
     if result.scalar_one_or_none() is None:
-        raise HTTPException(404, "Report not found.")
+        await raise_report_conflict(session, report_id)
     await session.commit()
+    await notify_report_managers(session)
+    return Response(status_code=204)
+
+
+async def raise_report_conflict(session: AsyncSession, report_id: UUID) -> NoReturn:
+    exists = await session.scalar(text("select report_id from content_reports where report_id=:id"), {"id": report_id})
+    if exists is None:
+        raise HTTPException(404, "Report not found.")
+    raise HTTPException(409, "This report has changed. Refresh and try again.")
+
+
+@router.post("/{report_id}/suspend-user", status_code=204)
+async def suspend_report_target(
+    report_id: UUID,
+    request: ChangeStatusRequest,
+    principal: Annotated[Principal, Depends(require_permission("reports.manage"))],
+    actor: Annotated[Principal, Depends(require_permission("users.status.manage"))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    app: Annotated[AdministrationService, Depends(administration_service)],
+) -> Response:
+    if request.is_active:
+        raise HTTPException(422, "A report can only suspend an account.")
+    target = await session.scalar(text("""
+        update content_reports set status='actioned', reviewer_user_id=:actor, reviewed_at=now()
+        where report_id=:id and status <> 'dismissed'
+        returning target_user_id
+    """), {"id": report_id, "actor": principal.user_id})
+    if target is None:
+        await raise_report_conflict(session, report_id)
+    active = await session.scalar(text("""
+        select account_status='active' from user_accounts where user_id=:target for update
+    """), {"target": target})
+    if not active:
+        raise HTTPException(409, "This report has changed. Refresh and try again.")
+    # The existing suspension commits the staged report update with the account change.
+    await change_status(target, request, app, actor)
     await notify_report_managers(session)
     return Response(status_code=204)

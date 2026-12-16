@@ -142,6 +142,7 @@ async def test_missing_report_never_commits_or_sends_event(monkeypatch: pytest.M
     result = MagicMock()
     result.scalar_one_or_none.return_value = None
     session.execute.return_value = result
+    session.scalar.return_value = None
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     with pytest.raises(HTTPException) as error:
@@ -149,6 +150,35 @@ async def test_missing_report_never_commits_or_sends_event(monkeypatch: pytest.M
     assert error.value.status_code == 404
     session.commit.assert_not_awaited()
     publish.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_stale_review_returns_conflict_without_committing() -> None:
+    report_id = uuid4()
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.return_value = report_id
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = None
+    session.execute.return_value = result
+    with pytest.raises(HTTPException) as error:
+        await reports.review_report(report_id, reports.ReviewReportRequest(status="reviewed"), principal(), session)
+    assert error.value.status_code == 409
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_report_suspension_does_not_repeat_for_an_inactive_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.side_effect = [uuid4(), False]
+    change_status = AsyncMock()
+    monkeypatch.setattr(reports, "change_status", change_status)
+    actor = principal()
+    request = reports.ChangeStatusRequest(is_active=False, reason="Repeated policy violation.")
+    with pytest.raises(HTTPException) as error:
+        await reports.suspend_report_target(uuid4(), request, actor, actor, session, AsyncMock())
+    assert error.value.status_code == 409
+    change_status.assert_not_awaited()
+    session.commit.assert_not_awaited()
 
 
 @pytest.mark.asyncio
