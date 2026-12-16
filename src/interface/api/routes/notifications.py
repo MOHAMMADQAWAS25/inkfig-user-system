@@ -80,6 +80,7 @@ async def create_websocket_ticket(
         {
             "sub": str(principal.user_id),
             "type": "websocket",
+            "ver": principal.version,
             "iss": settings.jwt_issuer,
             "iat": now,
             "exp": now + timedelta(seconds=settings.websocket_ticket_seconds),

@@ -11,7 +11,7 @@ class AuthenticationRepository(Protocol):
 
     async def store_refresh_token(
         self, token_id: UUID, user_id: UUID, token_hash: str, expires_at: datetime,
-        *, record_login: bool = False,
+        *, expected_version: int, record_login: bool = False,
     ) -> bool: ...
 
     async def consume_refresh_token(

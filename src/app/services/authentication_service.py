@@ -86,6 +86,7 @@ class AuthenticationService:
             user.user_id,
             self._hash_refresh_token(refresh_token),
             now + timedelta(days=self._refresh_token_days),
+            expected_version=user.token_version,
             record_login=record_login,
         )
         return TokenResponse(

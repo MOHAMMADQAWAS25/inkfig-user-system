@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.sql import Select
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.infrastructure.integrations.session_revocation import commit_session_revocation
 from src.entities.dto.administration import SetRestriction, UserRestrictions, UserAdministrationResponse, UserAdministrationSummary
 from src.entities.enums.role import Role
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
@@ -140,7 +141,7 @@ class SqlAlchemyAdministrationRepository:
         if increment_version:
             await self._session.execute(update(UserAccountModel).where(UserAccountModel.user_id == user_id).values(token_version=UserAccountModel.token_version + 1))
         await self._session.execute(update(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id, RefreshTokenModel.revoked_at.is_(None)).values(revoked_at=now))
-        await self._session.commit()
+        await commit_session_revocation(self._session, user_id)
     def _to_response(
         self, account: UserAccountModel, full_name: str, role: str, avatar_path: str | None
     ) -> UserAdministrationResponse:

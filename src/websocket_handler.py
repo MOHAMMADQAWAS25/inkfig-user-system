@@ -3,7 +3,7 @@ from typing import Any
 from uuid import UUID
 
 import jwt
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 
 from src.infrastructure.config.settings import get_settings
 from src.infrastructure.db.postgres.models.user_profile import WebSocketConnectionModel
@@ -28,11 +28,26 @@ async def _handle(event: dict[str, Any]) -> dict[str, int]:
                     settings.jwt_secret,
                     algorithms=["HS256"],
                     issuer=settings.jwt_issuer,
+                    options={"require": ["sub", "type", "exp", "ver"]},
                 )
-                if claims.get("type") != "websocket":
+                if claims.get("type") != "websocket" or type(claims["ver"]) is not int:
                     raise ValueError("wrong ticket type")
                 user_id = UUID(claims["sub"])
             except (jwt.InvalidTokenError, ValueError, KeyError, TypeError):
+                return {"statusCode": 401}
+            # Hold the account lock through registration. Revocation takes the
+            # conflicting update lock before removing this user's connections.
+            valid = await session.scalar(text("""
+                SELECT 1 FROM public.user_accounts a
+                JOIN public.user_roles r ON r.user_id = a.user_id
+                WHERE a.user_id = :uid AND a.token_version = :version
+                  AND a.is_active AND a.account_status = 'active' AND a.email_verified_at IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM public.role_permissions p
+                      WHERE p.role_code = r.role_code
+                        AND p.permission_code IN ('profile.read_own', 'system.manage'))
+                FOR SHARE OF a
+            """), {"uid": user_id, "version": claims["ver"]})
+            if not valid:
                 return {"statusCode": 401}
             await session.merge(
                 WebSocketConnectionModel(connection_id=connection_id, user_id=user_id)

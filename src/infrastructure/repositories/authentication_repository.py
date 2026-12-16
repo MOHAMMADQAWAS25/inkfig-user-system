@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.entities.dto.authentication import AuthenticatedUser
 from src.entities.enums.account_status import AccountStatus
+from src.entities.exceptions.authentication import InvalidCredentialsError, InvalidRefreshTokenError
 from src.infrastructure.db.postgres.models.user_profile import (
     RefreshTokenModel,
     RolePermissionModel,
@@ -44,20 +45,30 @@ class SqlAlchemyAuthenticationRepository:
 
     async def store_refresh_token(
         self, token_id: UUID, user_id: UUID, token_hash: str, expires_at: datetime,
-        *, record_login: bool = False,
+        *, expected_version: int, record_login: bool = False,
     ) -> bool:
         show_prompt = False
-        if record_login:
-            account = await self._session.scalar(
-                select(UserAccountModel).where(UserAccountModel.user_id == user_id).with_for_update()
+        # Serialize issuance with account changes, including an in-flight refresh.
+        account = await self._session.scalar(
+            select(UserAccountModel).where(
+                UserAccountModel.user_id == user_id,
+                UserAccountModel.token_version == expected_version,
+                UserAccountModel.is_active.is_(True),
+                UserAccountModel.account_status == AccountStatus.ACTIVE.value,
+                UserAccountModel.email_verified_at.is_not(None),
+            ).with_for_update().execution_options(populate_existing=True)
+        )
+        if account is None:
+            await self._session.rollback()
+            if record_login:
+                raise InvalidCredentialsError
+            raise InvalidRefreshTokenError
+        if record_login and account.first_login_at is None:
+            previous_session = await self._session.scalar(
+                select(RefreshTokenModel.token_id).where(RefreshTokenModel.user_id == user_id).limit(1)
             )
-            if account is not None and account.first_login_at is None:
-                # Also cover sessions issued by an old instance during rolling deployment.
-                previous_session = await self._session.scalar(
-                    select(RefreshTokenModel.token_id).where(RefreshTokenModel.user_id == user_id).limit(1)
-                )
-                account.first_login_at = datetime.now(timezone.utc)
-                show_prompt = previous_session is None and not account.backup_email
+            account.first_login_at = datetime.now(timezone.utc)
+            show_prompt = previous_session is None and not account.backup_email
         self._session.add(
             RefreshTokenModel(
                 token_id=token_id,

@@ -34,7 +34,7 @@ class FakeAuthenticationRepository:
 
     async def store_refresh_token(
         self, token_id: UUID, user_id: UUID, token_hash: str, expires_at: datetime,
-        *, record_login: bool = False,
+        *, expected_version: int, record_login: bool = False,
     ) -> bool:
         show_prompt = bool(record_login and not self.has_logged_in and self.user and not self.user.backup_email)
         if record_login:

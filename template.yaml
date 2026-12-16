@@ -280,7 +280,9 @@ Resources:
                   ses:FromAddress: !Ref EmailSenderEmail
             - Effect: Allow
               Action: execute-api:ManageConnections
-              Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${NotificationWebSocketApi}/production/POST/@connections/*"
+              Resource:
+                - !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${NotificationWebSocketApi}/production/POST/@connections/*"
+                - !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${NotificationWebSocketApi}/production/DELETE/@connections/*"
       Events:
         Root:
           Type: HttpApi

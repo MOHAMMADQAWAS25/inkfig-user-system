@@ -2,7 +2,7 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
-import jwt
+from session_fixture import signed_access
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -38,8 +38,8 @@ def test_admin_can_manage_but_never_file_reports(role: str, stale: bool) -> None
         permissions.append("system.manage")
     if stale:
         permissions.append("reports.create")
-    token = jwt.encode({"sub": str(uuid4()), "role": role, "permissions": permissions,
-                        "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+    token = signed_access(app, {"sub": str(uuid4()), "role": role, "permissions": permissions,
+                        "iss": settings.jwt_issuer}, settings.jwt_secret)
     with TestClient(app) as client:
         client.cookies.set("inkfig_access", token)
         assert client.get("/reports/eligibility").status_code == 403
@@ -93,7 +93,7 @@ def test_count_endpoint_requires_report_management(permissions: list[str] | None
     app.dependency_overrides[get_database_session] = lambda: session
     with TestClient(app) as client:
         if permissions is not None:
-            token = jwt.encode({"sub": str(uuid4()), "role": "admin", "permissions": permissions, "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+            token = signed_access(app, {"sub": str(uuid4()), "role": "admin", "permissions": permissions, "iss": settings.jwt_issuer}, settings.jwt_secret)
             client.cookies.set("inkfig_access", token)
         response = client.get("/api/v1/reports/pending-count")
     assert response.status_code == expected
@@ -244,7 +244,7 @@ def test_reporting_restriction_and_eligibility_endpoints_enforce_permissions(end
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session
     role = "user" if endpoint == "eligibility" else "admin"
-    token = jwt.encode({"sub": str(uuid4()), "role": role, "permissions": [permission] if authorized else [], "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+    token = signed_access(app, {"sub": str(uuid4()), "role": role, "permissions": [permission] if authorized else [], "iss": settings.jwt_issuer}, settings.jwt_secret)
     with TestClient(app) as client:
         client.cookies.set("inkfig_access", token)
         if endpoint == "eligibility":

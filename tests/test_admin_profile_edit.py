@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import jwt
+from session_fixture import signed_access
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -27,7 +27,7 @@ CONFIG = Settings(jwt_secret="unit-test-admin-profile-edit-only-key")
 def login(client: TestClient, role: Role, grant: bool = True) -> None:
     claims = {"sub": str(ACTOR), "role": role.value, "iss": CONFIG.jwt_issuer,
               "permissions": ["users.read", "users.profile.edit", "users.status.manage"] if grant else ["users.read"]}
-    client.cookies.set("inkfig_access", jwt.encode(claims, CONFIG.jwt_secret, algorithm="HS256"))
+    client.cookies.set("inkfig_access", signed_access(client.app, claims, CONFIG.jwt_secret))
 
 
 @pytest.fixture

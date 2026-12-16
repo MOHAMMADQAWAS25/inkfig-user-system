@@ -3,7 +3,7 @@ from typing import Any, Literal, cast
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
-import jwt
+from session_fixture import signed_access
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -144,7 +144,7 @@ def test_list_permissions_and_new_query_validation(path: str, permission: str, g
     app.dependency_overrides[administration.service] = lambda: service
     with TestClient(app) as client:
         if granted is not None:
-            token = jwt.encode({"sub": str(uuid4()), "role": "admin", "permissions": [permission] if granted else [], "iss": settings.jwt_issuer}, settings.jwt_secret, algorithm="HS256")
+            token = signed_access(app, {"sub": str(uuid4()), "role": "admin", "permissions": [permission] if granted else [], "iss": settings.jwt_issuer}, settings.jwt_secret)
             client.cookies.set("inkfig_access", token)
         response = client.get(path)
         assert response.status_code == status

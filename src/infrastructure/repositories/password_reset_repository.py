@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.infrastructure.integrations.session_revocation import commit_session_revocation
 
 from src.entities.dto.authentication import PasswordResetChallenge
 from src.infrastructure.db.postgres.models.user_profile import (
@@ -122,5 +123,5 @@ class SqlAlchemyPasswordResetRepository:
                    RefreshTokenModel.revoked_at.is_(None))
             .values(revoked_at=now)
         )
-        await self._session.commit()
+        await commit_session_revocation(self._session, account.user_id)
         return True

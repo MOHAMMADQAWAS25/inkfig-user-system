@@ -1,5 +1,6 @@
 from typing import Annotated
 
+from fastapi.responses import JSONResponse
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 
 from src.entities.dto.authentication import (
@@ -59,17 +60,18 @@ async def refresh(
     ],
     settings: Annotated[Settings, Depends(get_settings)],
     refresh_token: Annotated[str | None, Cookie(alias="inkfig_refresh")] = None,
-) -> SessionResponse:
+) -> SessionResponse | Response:
     try:
         if not refresh_token:
             raise InvalidRefreshTokenError
         tokens = await controller.refresh_token(refresh_token)
         set_auth_cookies(response, tokens, settings)
         return session_response(tokens)
-    except (InvalidRefreshTokenError, AccountInactiveError) as error:
-        raise HTTPException(
-            status_code=401, detail="The refresh token is invalid."
-        ) from error
+    except (InvalidRefreshTokenError, AccountInactiveError):
+        # A revoked access cookie could otherwise break public browsing until expiry.
+        expired = JSONResponse({"detail": "The refresh token is invalid."}, status_code=401)
+        clear_auth_cookies(expired, settings)
+        return expired
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

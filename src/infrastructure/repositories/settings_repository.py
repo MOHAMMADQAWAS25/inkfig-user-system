@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.infrastructure.integrations.session_revocation import commit_session_revocation
 
 from src.entities.dto.settings import ProfileSettingsResponse, UpdateProfileSettingsRequest
 from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError, ProfileNotFoundError
@@ -94,7 +95,7 @@ class SqlAlchemySettingsRepository:
             .where(RefreshTokenModel.user_id == user_id, RefreshTokenModel.revoked_at.is_(None))
             .values(revoked_at=datetime.now(timezone.utc))
         )
-        await self._session.commit()
+        await commit_session_revocation(self._session, user_id)
 
     @staticmethod
     def _to_response(profile: UserProfileModel, is_active: bool, backup_email: str | None = None) -> ProfileSettingsResponse:

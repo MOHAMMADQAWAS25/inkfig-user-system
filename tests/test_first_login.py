@@ -19,7 +19,7 @@ async def test_first_login_is_claimed_under_account_lock_with_session_in_same_co
     account = UserAccountModel(user_id=user_id, email="12345678@students.hebron.edu", first_login_at=None, backup_email=None)
     db.scalar.side_effect = [account, previous_session]
     repository = SqlAlchemyAuthenticationRepository(cast(AsyncSession, db))
-    show = await repository.store_refresh_token(uuid4(), user_id, "hash", datetime.now(timezone.utc) + timedelta(days=30), record_login=True)
+    show = await repository.store_refresh_token(uuid4(), user_id, "hash", datetime.now(timezone.utc) + timedelta(days=30), expected_version=0, record_login=True)
     assert show is (previous_session is None)
     assert "FOR UPDATE" in str(db.scalar.call_args_list[0].args[0])
     assert account.first_login_at is not None
@@ -32,7 +32,7 @@ async def test_already_recorded_login_does_not_claim_prompt_again() -> None:
     db = AsyncMock(spec=AsyncSession)
     db.scalar.return_value = UserAccountModel(first_login_at=datetime.now(timezone.utc))
     repository = SqlAlchemyAuthenticationRepository(cast(AsyncSession, db))
-    assert not await repository.store_refresh_token(uuid4(), uuid4(), "hash", datetime.now(timezone.utc), record_login=True)
+    assert not await repository.store_refresh_token(uuid4(), uuid4(), "hash", datetime.now(timezone.utc), expected_version=0, record_login=True)
     db.scalar.assert_awaited_once()
 
 

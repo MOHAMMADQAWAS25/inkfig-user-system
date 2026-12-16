@@ -1,7 +1,7 @@
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import jwt
+from session_fixture import signed_access
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -31,7 +31,7 @@ def test_viewer_is_readable_but_cannot_be_assigned(actor: Role) -> None:
     with TestClient(app) as client:
         claims = {"sub": str(actor_id), "role": actor.value, "iss": settings.jwt_issuer,
                   "permissions": ["system.manage" if actor == Role.SYSTEM_ADMINISTRATOR else "users.role.manage"]}
-        client.cookies.set("inkfig_access", jwt.encode(claims, settings.jwt_secret, algorithm="HS256"))
+        client.cookies.set("inkfig_access", signed_access(app, claims, settings.jwt_secret))
         denied = client.patch(path, json={"role": "viewer"})
         assert denied.status_code == 422
         assert denied.json()["detail"][0]["loc"] == ["body", "role"]
