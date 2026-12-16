@@ -27,7 +27,12 @@ class SqlAlchemySettingsRepository:
 
     async def get_password_hash(self, user_id: UUID) -> str | None:
         return (await self._session.execute(
-            select(UserAccountModel.password_hash).where(UserAccountModel.user_id == user_id).with_for_update()
+            select(UserAccountModel.password_hash).where(
+                UserAccountModel.user_id == user_id,
+                UserAccountModel.is_active.is_(True),
+                UserAccountModel.account_status == AccountStatus.ACTIVE.value,
+                UserAccountModel.email_verified_at.is_not(None),
+            ).with_for_update()
         )).scalar_one_or_none()
 
     async def update_profile(self, user_id: UUID, request: UpdateProfileSettingsRequest) -> ProfileSettingsResponse:

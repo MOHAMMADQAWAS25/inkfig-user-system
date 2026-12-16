@@ -6,7 +6,7 @@ from sqlalchemy.sql import Select
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.infrastructure.integrations.session_revocation import commit_session_revocation
-from src.entities.dto.administration import SetRestriction, UserRestrictions, UserAdministrationResponse, UserAdministrationSummary
+from src.entities.dto.administration import AccountStateConflict, SetRestriction, UserRestrictions, UserAdministrationResponse, UserAdministrationSummary
 from src.entities.enums.role import Role
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
 from src.entities.enums.account_status import AccountStatus
@@ -81,6 +81,7 @@ class SqlAlchemyAdministrationRepository:
             SELECT coalesce((select jsonb_object_agg(h.scope,h.expires_at)
                      from inkfig_internal.restriction_history h where h.user_id=a.user_id
                      and h.current_block and h.scope<>'single'),'{}'::jsonb) deadlines,
+                   case when a.email_verified_at is null then 'unverified' else a.account_status end account_state,
                    a.participation_full,a.participation_reason,
                    a.publishing_blocked and coalesce(inkfig_internal.block_until(a.user_id,'publishing'),'infinity')>statement_timestamp() publishing_blocked,
                    a.participation_blocked and coalesce(inkfig_internal.block_until(a.user_id,'participation'),'infinity')>statement_timestamp() participation_blocked,
@@ -89,7 +90,11 @@ class SqlAlchemyAdministrationRepository:
             FROM user_accounts a JOIN user_roles r USING (user_id)
             WHERE a.user_id=:id
         """), {"id": user_id})).mappings().one()
-        return UserRestrictions.model_validate(row)
+        restrictions = UserRestrictions.model_validate(row)
+        if not restrictions.participation_blocked:
+            restrictions.participation_full = False
+            restrictions.participation_reason = None
+        return restrictions
 
     async def set_restriction(self, user_id: UUID, actor_id: UUID, request: SetRestriction) -> None:
         current = (await self._session.execute(text("""
@@ -120,14 +125,14 @@ class SqlAlchemyAdministrationRepository:
         await self._invalidate_sessions(user_id)
 
     async def set_active(self, user_id: UUID, is_active: bool, actor: UUID, reason: str | None, duration_hours: int | None = None) -> None:
-        current = await self._session.scalar(select(UserAccountModel.is_active)
-            .where(UserAccountModel.user_id == user_id).with_for_update())
+        current, status, verified = (await self._session.execute(
+            select(UserAccountModel.is_active, UserAccountModel.account_status, UserAccountModel.email_verified_at)
+            .where(UserAccountModel.user_id == user_id).with_for_update()
+        )).one()
+        expected = AccountStatus.ACTIVE if current else AccountStatus.ADMIN_SUSPENDED
+        if verified is None or status != expected.value:
+            raise AccountStateConflict
         if current == is_active and (is_active or await same_duration(self._session, user_id, "account", duration_hours)):
-            return
-        if not current and not is_active and not await self._session.scalar(
-            select(UserAccountModel.user_id).where(UserAccountModel.user_id == user_id,
-                UserAccountModel.account_status == AccountStatus.ADMIN_SUSPENDED.value)
-        ):
             return
         await self._session.execute(update(UserAccountModel).where(UserAccountModel.user_id == user_id).values(is_active=is_active, account_status=AccountStatus.ACTIVE.value if is_active else AccountStatus.ADMIN_SUSPENDED.value, token_version=UserAccountModel.token_version + 1))
         await self._session.execute(update(UserProfileModel).where(UserProfileModel.user_id == user_id).values(is_active=is_active))
@@ -151,5 +156,6 @@ class SqlAlchemyAdministrationRepository:
             full_name=full_name,
             role=Role(role),
             is_active=account.is_active,
+            account_state=AccountStatus(account.account_status) if account.email_verified_at else "unverified",
             avatar_url=self._storage.public_url(avatar_path) if avatar_path else None,
         )

@@ -81,7 +81,16 @@ class SqlAlchemyAuthenticationRepository:
         return show_prompt
 
     async def reactivate_self_deactivated(self, user_id: UUID) -> AuthenticatedUser:
-        await self._session.execute(update(UserAccountModel).where(UserAccountModel.user_id == user_id, UserAccountModel.account_status == AccountStatus.SELF_DEACTIVATED.value).values(is_active=True, account_status=AccountStatus.ACTIVE.value, token_version=UserAccountModel.token_version + 1))
+        changed = await self._session.scalar(
+            update(UserAccountModel).where(
+                UserAccountModel.user_id == user_id,
+                UserAccountModel.account_status == AccountStatus.SELF_DEACTIVATED.value,
+                UserAccountModel.email_verified_at.is_not(None),
+            ).values(is_active=True, account_status=AccountStatus.ACTIVE.value,
+                     token_version=UserAccountModel.token_version + 1).returning(UserAccountModel.user_id)
+        )
+        if changed is None:
+            raise InvalidCredentialsError
         await self._session.execute(update(UserProfileModel).where(UserProfileModel.user_id == user_id).values(is_active=True))
         await self._session.commit()
         result = await self.find_user_by_email((await self._session.scalar(select(UserAccountModel.email).where(UserAccountModel.user_id == user_id))) or "")

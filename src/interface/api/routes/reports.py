@@ -125,12 +125,12 @@ async def restrict_reporter(
         raise HTTPException(403, "You cannot restrict your own reporting access.")
     row = (await session.execute(text("""
         select ua.user_id,ua.reporting_blocked, ur.role_code from user_accounts ua
-        left join user_roles ur on ur.user_id=ua.user_id
-        where ua.user_id=:user_id for update of ua
+        join user_roles ur on ur.user_id=ua.user_id
+        where ua.user_id=:user_id for share of ur for update of ua
     """), {"user_id": user_id})).mappings().first()
     if row is None:
         raise HTTPException(404, "Account not found.")
-    if row["role_code"] in {"admin", "system_administrator"}:
+    if row["role_code"] not in {"user", "supervisor"}:
         raise HTTPException(403, "Administrator reporting access cannot be restricted here.")
     if row["reporting_blocked"] == request.blocked and (not request.blocked or await same_duration(session, user_id, "reporting", request.duration_hours)):
         return Response(status_code=204)

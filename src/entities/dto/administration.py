@@ -3,11 +3,20 @@ from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.entities.dto.settings import UpdateProfileSettingsRequest
+from src.entities.enums.account_status import AccountStatus
 from src.entities.enums.gender import Gender
 from src.entities.enums.role import Role
 
 
+AccountState = AccountStatus | Literal["unverified"]
+
+
+class AccountStateConflict(Exception):
+    """A status change cannot override signup or the owner's deactivation."""
+
+
 class UserRestrictions(BaseModel):
+    account_state: AccountState | None = None
     deadlines: dict[str, datetime | None] = Field(default_factory=dict)
     publishing_blocked: bool
     participation_full: bool = False
@@ -63,6 +72,7 @@ class ManagedProfile(BaseModel):
 
 
 class UserAdministrationResponse(BaseModel):
+    account_state: AccountState | None = None
     user_id: UUID
     email: str
     full_name: str

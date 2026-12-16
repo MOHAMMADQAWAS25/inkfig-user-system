@@ -7,7 +7,7 @@ from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError, Prof
 from src.interface.dependencies.settings import get_settings_service
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.app.services.administration_service import AdministrationDeniedError, AdministrationService, ManagedUserNotFoundError
-from src.entities.dto.administration import ChangeRoleRequest, ChangeStatusRequest, UserAdministrationPage, UserAdministrationResponse
+from src.entities.dto.administration import AccountStateConflict, ChangeRoleRequest, ChangeStatusRequest, UserAdministrationPage, UserAdministrationResponse
 from src.infrastructure.config.settings import Settings, get_settings
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.integrations.avatar_storage import avatar_storage_for
@@ -112,5 +112,7 @@ async def change_role(user_id: UUID, request: ChangeRoleRequest, app: Annotated[
 @router.patch("/{user_id}/status", response_model=UserAdministrationResponse)
 async def change_status(user_id: UUID, request: ChangeStatusRequest, app: Annotated[AdministrationService, Depends(service)], actor: Annotated[Principal, Depends(require_permission("users.status.manage"))]) -> UserAdministrationResponse:
     try: return await app.change_status(actor.user_id, actor.role, user_id, request.is_active, request.reason, request.duration_hours)
+    except AccountStateConflict as error:
+        raise HTTPException(409, "The account is awaiting verification or was deactivated by its owner.") from error
     except ManagedUserNotFoundError as error: raise HTTPException(404, "User not found.") from error
     except AdministrationDeniedError as error: raise HTTPException(403, "You cannot manage this account.") from error

@@ -202,8 +202,8 @@ async def test_admin_can_block_and_restore_reporter_without_deleting_reports(mon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("role", ["admin", "system_administrator"])
-async def test_admin_reporting_cannot_be_blocked(role: str) -> None:
+@pytest.mark.parametrize("role", ["admin", "system_administrator", "viewer", None])
+async def test_only_reporting_roles_can_be_blocked(role: str | None) -> None:
     session = AsyncMock(spec=AsyncSession)
     result = MagicMock()
     result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": role}
