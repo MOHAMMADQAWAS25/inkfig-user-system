@@ -85,7 +85,7 @@ class UserAdministrationPage(BaseModel):
 
 
 class ChangeRoleRequest(BaseModel):
-    role: Role
+    role: Literal[Role.USER, Role.SUPERVISOR, Role.ADMIN, Role.SYSTEM_ADMINISTRATOR]
 
 
 class ChangeStatusRequest(RestrictionReason):

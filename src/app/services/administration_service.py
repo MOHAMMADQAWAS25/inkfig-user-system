@@ -61,6 +61,8 @@ class AdministrationService:
     def _assert_can_manage(actor_id: UUID, actor_role: Role, target: UserAdministrationResponse, new_role: Role | None = None) -> None:
         if actor_role not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR) or actor_id == target.user_id:
             raise AdministrationDeniedError
+        if new_role == Role.VIEWER:
+            raise AdministrationDeniedError
         if actor_role != Role.SYSTEM_ADMINISTRATOR:
             if ROLE_RANK[target.role] >= ROLE_RANK[actor_role]: raise AdministrationDeniedError
             if new_role is not None and ROLE_RANK[new_role] >= ROLE_RANK[actor_role]: raise AdministrationDeniedError
