@@ -5232,3 +5232,66 @@ Deployed directly to the user API via CloudFormation. Verified stack completion 
 ### Notes
 
 Delivery of live notices is best effort. If a notice is missed, reopen the affected screen. Manual or timed account restoration never revives old tokens. Existing full exhibition blocks suspend withdrawals while participation-only blocks do not.
+
+## 2026-12-16 - INKFIG-RELEASE-098 reports deployment
+
+### Request
+
+Pull and build the current InkFig repositories and release outstanding changes directly.
+
+### Changes
+
+Released the existing report transitions, account suspension workflow and reporter avatar support. Preserved other user services and configuration. This release added no application edits.
+
+### Repositories
+
+- `inkfig-user-system` released report review and suspension.
+- `inkfig-main-system` released content counts and reported work removal.
+- `inkfig-user-FE` rebuilt a6f37f5 and verified the existing Cloudflare deployment.
+
+### Files
+
+- `src/interface/api/routes/reports.py` handles review, reporter metadata and suspension.
+- `tests/test_report_live_counts.py` and `tests/test_server_filtered_pagination.py` cover the report changes.
+- `AGENT_FEATURE_LOG.md` records the direct release.
+
+### API
+
+- `GET /api/v1/reports` includes reporter_avatar_url and target_user_active.
+- `PATCH /api/v1/reports/{report_id}` accepts reviewed or dismissed with optional notes. Missing reports return 404 and stale transitions return 409.
+- `POST /api/v1/reports/{report_id}/suspend-user` uses is_active=false, reason and optional duration_hours. It rejects activation and conflicts on inactive targets.
+
+### Database
+
+No migration required
+
+### Permissions and scope
+
+The user API enforces reports.manage for review and also users.status.manage for suspension. Existing account hierarchy checks apply.
+
+### Frontend
+
+The existing Reports page shows reporter avatars and pending counts. The English and Arabic homepages referenced assets matching the production build.
+
+### Verification
+
+- [passed] python -m pytest -q (210 passed, 1 skipped)
+- [passed] python -m mypy src tests
+- [passed] sam validate --lint and sam build
+- [passed] npm.cmd test -- --maxWorkers=2 (856 passed) and npm.cmd run build
+- [passed] User health returned 200. Anonymous report listing and suspension returned 401.
+- [not run] Live moderation actions to avoid changing accounts or artwork.
+
+### Deployment
+
+User API Lambda updated directly via CloudFormation. Verified UPDATE_COMPLETE and the deployed checksum. No new configuration.
+
+### Git
+
+- Branch: `main`
+- Commit: `4b3914d`
+- Push: successful (application code already on main)
+
+### Notes
+
+Codex verified the user API first, then the main API and the already matching Cloudflare build. No frontend redeploy needed.
