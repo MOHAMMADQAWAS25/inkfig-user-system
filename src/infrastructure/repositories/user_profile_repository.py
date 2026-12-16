@@ -15,6 +15,7 @@ from src.entities.enums.gender import Gender
 from src.entities.exceptions.registration import (
     EmailAlreadyRegisteredError,
     PhoneAlreadyRegisteredError,
+    VerificationNotFoundError,
 )
 from src.infrastructure.db.postgres.models.user_profile import (
     EmailVerificationCodeModel,
@@ -82,6 +83,13 @@ class SqlAlchemyUserProfileRepository:
             .where(
                 UserProfileModel.email == email,
                 UserProfileModel.is_active.is_(False),
+                UserProfileModel.email_verified_at.is_(None),
+                select(UserAccountModel.user_id).where(
+                    UserAccountModel.user_id == UserProfileModel.user_id,
+                    UserAccountModel.account_status == "active",
+                    UserAccountModel.email_verified_at.is_(None),
+                    UserAccountModel.is_active.is_(False),
+                ).exists(),
                 EmailVerificationCodeModel.consumed_at.is_(None),
                 EmailVerificationCodeModel.invalidated_at.is_(None),
             )
@@ -131,11 +139,16 @@ class SqlAlchemyUserProfileRepository:
     async def activate_verified_user(
         self, verification_id: UUID, user_id: UUID, verified_at: datetime
     ) -> None:
-        await self._session.execute(
+        consumed = await self._session.scalar(
             update(EmailVerificationCodeModel)
-            .where(EmailVerificationCodeModel.verification_id == verification_id)
-            .values(consumed_at=verified_at)
+            .where(EmailVerificationCodeModel.verification_id == verification_id,
+                   EmailVerificationCodeModel.user_id == user_id,
+                   EmailVerificationCodeModel.invalidated_at.is_(None),
+                   EmailVerificationCodeModel.consumed_at.is_(None))
+            .values(consumed_at=verified_at).returning(EmailVerificationCodeModel.user_id)
         )
+        if consumed is None:
+            raise VerificationNotFoundError
         await self._session.execute(
             update(UserAccountModel)
             .where(UserAccountModel.user_id == user_id)
@@ -152,11 +165,17 @@ class SqlAlchemyUserProfileRepository:
         self, previous_id: UUID, verification: EmailVerificationCreate
     ) -> None:
         now = datetime.now(verification.expires_at.tzinfo)
-        await self._session.execute(
+        # Reserving a send commits separately. Do not reopen a completed signup.
+        replaced = await self._session.scalar(
             update(EmailVerificationCodeModel)
-            .where(EmailVerificationCodeModel.verification_id == previous_id)
-            .values(invalidated_at=now)
+            .where(EmailVerificationCodeModel.verification_id == previous_id,
+                   EmailVerificationCodeModel.user_id == verification.user_id,
+                   EmailVerificationCodeModel.consumed_at.is_(None),
+                   EmailVerificationCodeModel.invalidated_at.is_(None))
+            .values(invalidated_at=now).returning(EmailVerificationCodeModel.user_id)
         )
+        if replaced is None:
+            raise VerificationNotFoundError
         self._session.add(
             EmailVerificationCodeModel(
                 verification_id=uuid4(),

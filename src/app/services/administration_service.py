@@ -1,3 +1,6 @@
+from src.entities.dto.administration import AccountStateConflict, ManualVerification, VerificationDetails
+from src.entities.exceptions.registration import EmailDeliveryError
+from src.entities.repositories.administration import VerificationNotice
 from uuid import UUID
 from src.entities.dto.administration import SetRestriction, UserRestrictions, UserAdministrationPage, UserAdministrationResponse
 from src.entities.enums.role import ROLE_RANK, Role
@@ -32,6 +35,38 @@ class AdministrationService:
         if target is None:
             raise ManagedUserNotFoundError
         self._assert_can_manage(actor_id, actor_role, target)
+
+    async def verification_details(self, actor_id: UUID, actor_role: Role, target_id: UUID) -> VerificationDetails:
+        await self._authorize_management(actor_id, actor_role, target_id)
+        details = await self._repository.verification_details(target_id)
+        details.can_verify = (
+            details.method == "pending" and actor_role == Role.SYSTEM_ADMINISTRATOR
+            and await self._repository.verifier_role(actor_id) == actor_role
+        )
+        return details
+
+    async def verify_signup(
+        self, actor_id: UUID, actor_role: Role, target_id: UUID,
+        request: ManualVerification, notice: VerificationNotice,
+    ) -> VerificationDetails:
+        if actor_role != Role.SYSTEM_ADMINISTRATOR or actor_id == target_id:
+            raise AdministrationDeniedError
+        if await self._repository.verifier_role(actor_id) != actor_role:
+            raise AdministrationDeniedError
+        target = await self._repository.get_user(target_id, lock_role=True)
+        if target is None:
+            raise ManagedUserNotFoundError
+        self._assert_can_manage(actor_id, actor_role, target)
+        if target.account_state != "unverified" or target.is_active or target.email != request.email:
+            raise AccountStateConflict
+        result = await self._repository.verify_pending(target_id, actor_id, target.email, request.reason)
+        # The audit entry and activation have committed. Never retry activation on an SES failure.
+        try:
+            await notice.send_manual_verification(target.email)
+            result.notification_sent = True
+        except EmailDeliveryError:
+            result.notification_sent = False
+        return result
 
     async def restrictions(self, actor_id: UUID, actor_role: Role, target_id: UUID) -> UserRestrictions:
         await self._authorize_management(actor_id, actor_role, target_id)

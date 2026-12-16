@@ -1,3 +1,5 @@
+from src.entities.dto.administration import VerificationDetails
+from src.infrastructure.db.postgres.models.user_profile import EmailVerificationCodeModel
 from src.infrastructure.repositories.restriction_events import deliver_restriction, record_restriction, same_duration
 from datetime import datetime, timezone
 from uuid import UUID
@@ -46,6 +48,59 @@ class SqlAlchemyAdministrationRepository:
             func.count().filter(accounts.c.role_code.in_(["admin", "system_administrator"])).label("administrators"),
         ).select_from(accounts))).mappings().one()
         return UserAdministrationSummary(**row)
+
+    async def verifier_role(self, actor_id: UUID) -> Role | None:
+        return await self._manager_role(actor_id, "users.verify")
+
+    async def verification_details(self, user_id: UUID) -> VerificationDetails:
+        row = (await self._session.execute(text("""
+            select a.email_verified_at verified_at, m.verified_by, m.reason,
+                   p.full_name reviewer_name, p.avatar_object_path,
+                   case when a.email_verified_at is null then 'pending'
+                        when m.user_id is not null then 'manual'
+                        when exists (select 1 from public.email_verification_codes c
+                            where c.user_id=a.user_id and c.consumed_at=a.email_verified_at) then 'email'
+                        else 'unknown' end as method
+            from public.user_accounts a
+            left join inkfig_internal.manual_email_verifications m
+              on m.user_id=a.user_id and m.verified_at=a.email_verified_at
+            left join public.user_profiles p on p.user_id=m.verified_by
+            where a.user_id=:id
+        """), {"id": user_id})).mappings().one()
+        details = VerificationDetails.model_validate(row)
+        if row["avatar_object_path"]:
+            details.reviewer_avatar = self._storage.public_url(row["avatar_object_path"])
+        return details
+
+    async def verify_pending(self, user_id: UUID, actor_id: UUID, email: str, reason: str) -> VerificationDetails:
+        # Match the signup lock order. Only a live, unconsumed challenge identifies a pending signup.
+        code = EmailVerificationCodeModel
+        now = datetime.now(timezone.utc)
+        changed = await self._session.scalars(
+            update(code).where(code.user_id == user_id, code.invalidated_at.is_(None),
+                               code.consumed_at.is_(None)).values(invalidated_at=now).returning(code.verification_id)
+        )
+        if changed.first() is None:
+            raise AccountStateConflict
+        for model in (UserAccountModel, UserProfileModel):
+            statement = update(model).where(
+                model.user_id == user_id, model.email == email,
+                model.is_active.is_(False), model.email_verified_at.is_(None),
+            ).values(is_active=True, email_verified_at=now, updated_at=now)
+            if model is UserAccountModel:
+                statement = statement.where(
+                    UserAccountModel.account_status == AccountStatus.ACTIVE.value,
+                    UserAccountModel.password_hash != "!password-reset-required!",
+                ).values(token_version=UserAccountModel.token_version + 1)
+            if await self._session.scalar(statement.returning(model.user_id)) is None:
+                raise AccountStateConflict
+        await self._session.execute(text("""
+            insert into inkfig_internal.manual_email_verifications (user_id, verified_by, verified_at, reason)
+            values (:target, :actor, :verified, :reason)
+        """), {"target": user_id, "actor": actor_id, "verified": now, "reason": reason})
+        details = await self.verification_details(user_id)
+        await self._session.commit()
+        return details
 
     async def profile_editor_role(self, actor_id: UUID) -> Role | None:
         return await self._manager_role(actor_id, "users.profile.edit")

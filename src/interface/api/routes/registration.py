@@ -44,6 +44,8 @@ async def register_user(
 ) -> RegisterUserResponse:
     try:
         return await controller.register(request)
+    except VerificationNotFoundError as error:
+        raise HTTPException(409, "This signup has already changed. Try signing in.") from error
     except EmailAlreadyRegisteredError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

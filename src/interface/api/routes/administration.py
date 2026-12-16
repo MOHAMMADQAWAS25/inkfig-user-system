@@ -1,3 +1,5 @@
+from src.entities.dto.administration import ManualVerification, VerificationDetails
+from src.interface.dependencies.email import verification_email
 from typing import Annotated
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -32,6 +34,37 @@ async def list_users(app: Annotated[AdministrationService, Depends(service)], _:
     return await app.list_users(limit, cursor, query, role, is_active)
 
 StatusManager = Annotated[Principal, Depends(require_permission("users.status.manage"))]
+
+
+@router.get("/{user_id}/verification")
+async def verification_details(
+    user_id: UUID, actor: StatusManager, app: Annotated[AdministrationService, Depends(service)], response: Response,
+) -> VerificationDetails:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await app.verification_details(actor.user_id, actor.role, user_id)
+    except ManagedUserNotFoundError as error:
+        raise HTTPException(404, "User not found.") from error
+    except AdministrationDeniedError as error:
+        raise HTTPException(403, "You cannot view verification for this account.") from error
+
+
+@router.post("/{user_id}/verification")
+async def verify_signup(
+    user_id: UUID, request: ManualVerification,
+    actor: Annotated[Principal, Depends(require_permission("users.verify"))],
+    app: Annotated[AdministrationService, Depends(service)],
+    settings: Annotated[Settings, Depends(get_settings)], response: Response,
+) -> VerificationDetails:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return await app.verify_signup(actor.user_id, actor.role, user_id, request, verification_email(settings))
+    except ManagedUserNotFoundError as error:
+        raise HTTPException(404, "User not found.") from error
+    except AdministrationDeniedError as error:
+        raise HTTPException(403, "You cannot verify this account.") from error
+    except AccountStateConflict as error:
+        raise HTTPException(409, "This signup is no longer eligible for verification.") from error
 
 
 @router.get("/{user_id}/restrictions")

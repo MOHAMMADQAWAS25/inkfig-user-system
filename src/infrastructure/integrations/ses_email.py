@@ -41,6 +41,12 @@ class SesVerificationEmailGateway:
         await self._send(email, full_name, code, expires_minutes,
                          "Verify your InkFig email", "complete your InkFig registration")
 
+    async def send_manual_verification(self, address: str) -> None:
+        subject = "Your InkFig email was verified"
+        message = ("An InkFig administrator confirmed your email address. You can now sign in. "
+                   "If you did not request this, reset your password and contact your university administrator.")
+        await self._deliver(address, subject, _inkfig_card("", subject, f"<p>{message}</p>"), message)
+
     async def send_password_reset_code(
         self, email: str, full_name: str, code: str, expires_minutes: int
     ) -> None:

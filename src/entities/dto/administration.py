@@ -105,3 +105,27 @@ class ChangeStatusRequest(RestrictionReason):
     def check_reason(self) -> "ChangeStatusRequest":
         self.validate_reason(not self.is_active)
         return self
+
+
+class ManualVerification(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    reason: str = Field(min_length=3, max_length=255)
+    ownership_confirmed: bool = Field(strict=True)
+    email: str = Field(min_length=3, max_length=255)
+
+    @model_validator(mode="after")
+    def require_proof(self) -> "ManualVerification":
+        if not self.ownership_confirmed or "\x00" in self.reason:
+            raise ValueError("Confirm email ownership and enter a valid reason.")
+        return self
+
+
+class VerificationDetails(BaseModel):
+    method: Literal["pending", "manual", "email", "unknown"]
+    verified_at: datetime | None
+    verified_by: UUID | None = None
+    reviewer_name: str | None = None
+    reviewer_avatar: str | None = None
+    reason: str | None = None
+    can_verify: bool = False
+    notification_sent: bool | None = None
