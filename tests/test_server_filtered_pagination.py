@@ -27,8 +27,13 @@ class SessionAdapter:
         self.session = session
 
     async def execute(self, *args: Any, **kwargs: Any) -> Any:
-        if args and "inkfig_internal.visible_works" in str(args[0]):
-            return self.session.execute(text(str(args[0]).replace("inkfig_internal.visible_works", "visible_works")
+        if args and "inkfig_internal." in str(args[0]):
+            # SQLite lacks PostgreSQL ordered JSONB aggregates. This fixture exercises the page predicates.
+            sql = str(args[0]).replace("inkfig_internal.report_action_history", "report_action_history")
+            if "jsonb_agg" in sql:
+                sql = sql[:sql.index("exists(select 1 from inkfig_internal.regular_work_ids")] + sql[sql.index("coalesce(visible.work_id"):]
+
+            return self.session.execute(text(sql.replace("inkfig_internal.visible_works", "visible_works")
                 .replace("inkfig_internal.block_until(reporter_account.user_id,'reporting')","null")
                 .replace("statement_timestamp()", "CURRENT_TIMESTAMP")), *args[1:], **kwargs)
         return self.session.execute(*args, **kwargs)
@@ -81,7 +86,8 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
     try:
         with Session(engine) as session:
             for sql in [
-                "create table content_reports (report_id text,reporter_user_id text,target_type text,target_user_id text,target_work_id text,reason_code text,details text,status text,reviewer_notes text,created_at text,reviewed_at text)",
+                "create table report_action_history (report_id text,action text)",
+                "create table content_reports (report_id text,reporter_user_id text,target_type text,target_user_id text,target_work_id text,reason_code text,details text,status text,reviewer_notes text,created_at text,reviewed_at text,work_title_snapshot text)",
                 "create table user_profiles (user_id text,full_name text,avatar_object_path text)",
                 "create table user_accounts (user_id text,reporting_blocked boolean,account_status text)",
                 "create table user_roles (user_id text,role_code text)",
@@ -92,8 +98,8 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
             ids = []
             for index in range(42):
                 report_id = str(uuid4()); ids.append(report_id)
-                session.execute(text("insert into content_reports values (:id,:actor,:type,:target,null,:reason,null,:status,null,:created,null)"),
-                                {"id": report_id, "actor": str(uuid4()), "type": "work" if index >= 30 else "user", "target": str(uuid4()), "reason": "copyright" if index >= 30 else "spam", "status": "reviewed" if index == 41 else "pending", "created": f"2026-10-{index % 28 + 1:02d}T00:00:00Z"})
+                session.execute(text("insert into content_reports values (:id,:actor,:type,:target,null,:reason,null,:status,null,:created,null,null)"),
+                                {"id": report_id, "actor": str(uuid4()), "type": "work" if index >= 30 else "user", "target": str(uuid4()), "reason": "copyright" if index >= 30 else "spam", "status": "dismissed" if index == 41 else "pending", "created": f"2026-10-{index % 28 + 1:02d}T00:00:00Z"})
             for index, status in [(30, "active"), (31, "inactive")]:
                 owner, work = str(uuid4()), str(uuid4())
                 session.execute(text("insert into user_accounts values (:id,false,:status)"),
@@ -117,6 +123,10 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
             page = await reports.list_reports(principal, adapter, "pending", 5, 0, "work", "copyright", sort)
             continuation = await reports.list_reports(principal, adapter, "pending", 5, 5, "work", "copyright", sort)
             assert len(page.items) == len(continuation.items) == 5
+            assert page.queue_counts == {"work": 11, "user": 30, "history": 1}
+            session.execute(text("insert into report_action_history values (:id,'dismissed')"), {"id": ids[41]})
+            history = await reports.list_reports(principal, adapter, "history", 5, 0, None, None, sort, "dismissed")
+            assert history.total == 1 and str(history.items[0].report_id) == ids[41]
             assert page.total == 11 and page.type_counts == {"all": 11, "work": 11, "user": 0}
             assert page.next_cursor == 5 and continuation.next_cursor == 10
             combined = page.items + continuation.items
@@ -137,7 +147,7 @@ def test_list_permissions_and_new_query_validation(path: str, permission: str, g
     settings = Settings(jwt_secret="server-filtered-pagination-test-key")
     app.dependency_overrides[get_settings] = lambda: settings
     session = AsyncMock(spec=AsyncSession)
-    session.execute.return_value.mappings = lambda: type("Rows", (), {"one": lambda self: {"all_count": 0, "work_count": 0, "user_count": 0}, "all": lambda self: []})()
+    session.execute.return_value.mappings = lambda: type("Rows", (), {"one": lambda self: {"all_count": 0, "work_count": 0, "user_count": 0, "pending_user": 0, "pending_work": 0, "history_count": 0}, "all": lambda self: []})()
     app.dependency_overrides[get_database_session] = lambda: session
     service = AsyncMock()
     service.list_users.return_value = {"items": [], "total": 0, "next_cursor": None}

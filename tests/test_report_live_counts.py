@@ -30,7 +30,7 @@ def test_admin_can_manage_but_never_file_reports(role: str, stale: bool) -> None
     app.include_router(reports.router)
     settings = Settings(jwt_secret="test-only-report-role-permission-key")
     session = AsyncMock(spec=AsyncSession)
-    session.scalar.return_value = 0
+    session.scalar.return_value = {"user": 0, "work": 0}
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session
     permissions = ["reports.manage"]
@@ -75,10 +75,10 @@ async def test_current_role_grant_required_even_with_older_token(role: Role) -> 
 @pytest.mark.asyncio
 async def test_pending_count_uses_only_pending_summary_query() -> None:
     session = AsyncMock(spec=AsyncSession)
-    session.scalar.return_value = 12
+    session.scalar.return_value = {"user": 5, "work": 7}
     result = await reports.pending_report_count(principal(), cast(AsyncSession, session))
     assert result.pending_count == 12
-    assert "count(*) from content_reports where status='pending'" in str(session.scalar.call_args.args[0])
+    assert "from content_reports where status='pending'" in str(session.scalar.call_args.args[0])
     session.execute.assert_not_awaited()
 
 
@@ -88,7 +88,7 @@ def test_count_endpoint_requires_report_management(permissions: list[str] | None
     app.include_router(reports.router, prefix="/api/v1")
     settings = Settings(jwt_secret="test-only-report-counter-signing-key")
     session = AsyncMock(spec=AsyncSession)
-    session.scalar.return_value = 3
+    session.scalar.return_value = {"user": 1, "work": 2}
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session
     with TestClient(app) as client:
@@ -98,7 +98,7 @@ def test_count_endpoint_requires_report_management(permissions: list[str] | None
         response = client.get("/api/v1/reports/pending-count")
     assert response.status_code == expected
     if expected == 200:
-        assert response.json() == {"pending_count": 3}
+        assert response.json() == {"pending_count": 3, "user": 1, "work": 2}
     else:
         session.scalar.assert_not_awaited()
 
@@ -146,7 +146,7 @@ async def test_missing_report_never_commits_or_sends_event(monkeypatch: pytest.M
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     with pytest.raises(HTTPException) as error:
-        await reports.review_report(uuid4(), reports.ReviewReportRequest(status="reviewed"), principal(), cast(AsyncSession, session))
+        await reports.review_report(uuid4(), reports.ReviewReportRequest(status="dismissed"), principal(), cast(AsyncSession, session))
     assert error.value.status_code == 404
     session.commit.assert_not_awaited()
     publish.assert_not_awaited()
@@ -161,7 +161,7 @@ async def test_stale_review_returns_conflict_without_committing() -> None:
     result.scalar_one_or_none.return_value = None
     session.execute.return_value = result
     with pytest.raises(HTTPException) as error:
-        await reports.review_report(report_id, reports.ReviewReportRequest(status="reviewed"), principal(), session)
+        await reports.review_report(report_id, reports.ReviewReportRequest(status="dismissed"), principal(), session)
     assert error.value.status_code == 409
     session.commit.assert_not_awaited()
 
@@ -184,6 +184,7 @@ async def test_report_suspension_does_not_repeat_for_an_inactive_account(monkeyp
 @pytest.mark.asyncio
 async def test_allowed_creation_event_follows_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     session = AsyncMock(spec=AsyncSession)
+    session.execute.return_value = MagicMock()
     session.scalar.side_effect = [False, True]
     async def deliver(_: AsyncSession) -> None:
         session.commit.assert_awaited_once()
@@ -249,7 +250,9 @@ async def test_duplicate_report_still_returns_conflict(monkeypatch: pytest.Monke
     from sqlalchemy.exc import IntegrityError
     session = AsyncMock(spec=AsyncSession)
     session.scalar.side_effect = [False, True]
-    session.execute.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
+    duplicate = Exception("duplicate")
+    setattr(duplicate, "sqlstate", "23505")
+    session.execute.side_effect = IntegrityError("insert", {}, duplicate)
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
     with pytest.raises(HTTPException) as error:
@@ -307,3 +310,24 @@ async def test_missing_reporter_is_not_updated() -> None:
         await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True, reason="Policy violation"), principal(), cast(AsyncSession, session))
     assert error.value.status_code == 404
     session.commit.assert_not_awaited()
+
+
+def test_review_is_no_longer_a_decision() -> None:
+    with pytest.raises(ValueError):
+        reports.ReviewReportRequest.model_validate({"status": "reviewed"})
+
+
+@pytest.mark.asyncio
+async def test_resolved_report_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.side_effect = [False, True]
+    session.execute.return_value = MagicMock()
+    session.execute.return_value.first.return_value = None
+    publish = AsyncMock()
+    monkeypatch.setattr(reports, "publish_reports_changed", publish)
+    request = reports.CreateReportRequest(target_type="user", target_user_id=uuid4(), reason_code="spam")
+    with pytest.raises(HTTPException) as exc:
+        await reports.create_report(request, reporter(), cast(AsyncSession, session))
+    assert exc.value.status_code == 429
+    session.commit.assert_not_awaited()
+    publish.assert_not_awaited()

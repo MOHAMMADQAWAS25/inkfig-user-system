@@ -24,7 +24,7 @@ from src.interface.api.routes.administration import change_status, service as ad
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 ReasonCode = Literal["harassment", "hate_speech", "explicit_content", "violence", "spam", "copyright", "impersonation", "other"]
-ReportStatus = Literal["pending", "reviewed", "dismissed", "actioned"]
+ReportStatus = Literal["pending", "dismissed", "actioned"]
 
 
 class CreateReportRequest(BaseModel):
@@ -50,11 +50,29 @@ class CreateReportRequest(BaseModel):
 
 
 class ReviewReportRequest(BaseModel):
-    status: Literal["reviewed", "dismissed"]
+    status: Literal["dismissed"]
     notes: str | None = Field(default=None, max_length=2000)
 
 
+class ReportAction(BaseModel):
+    action: str
+    actor_name: str | None
+    reason: str | None
+    duration_hours: int | None
+    occurred_at: datetime
+    source_report_id: UUID | None
+    exhibition_name: str | None
+
+
+class ReportExhibition(BaseModel):
+    exhibition_id: UUID
+    name: str
+
+
 class ReportItem(BaseModel):
+    history: list[ReportAction] = Field(default_factory=list)
+    exhibitions: list[ReportExhibition] = Field(default_factory=list)
+    regular_work: bool = False
     report_id: UUID
     reporter_user_id: UUID
     reporter_name: str
@@ -82,10 +100,13 @@ class ReportPage(BaseModel):
     next_cursor: int | None = None
     total: int = 0
     type_counts: dict[str, int] = Field(default_factory=dict)
+    queue_counts: dict[str, int] = Field(default_factory=dict)
 
 
 class PendingReportCount(BaseModel):
     pending_count: int
+    user: int
+    work: int
 
 
 class ReportingEligibility(BaseModel):
@@ -159,8 +180,12 @@ async def pending_report_count(
     _: Annotated[Principal, Depends(require_permission("reports.manage"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> PendingReportCount:
-    count = await session.scalar(text("select count(*) from content_reports where status='pending'"))
-    return PendingReportCount(pending_count=int(count or 0))
+    counts = await session.scalar(text("""
+        select jsonb_build_object('user', count(*) filter(where target_type='user'),
+                                  'work', count(*) filter(where target_type='work'))
+        from content_reports where status='pending'
+    """))
+    return PendingReportCount(pending_count=counts["user"] + counts["work"], **counts)
 
 
 async def notify_report_managers(session: AsyncSession) -> None:
@@ -184,15 +209,39 @@ async def create_report(request: CreateReportRequest, principal: Annotated[Princ
     if not target_exists:
         raise HTTPException(404, "The reported account is unavailable.")
     if request.target_type == "work":
+        # Serialize report creation against deletion and exhibition removal.
+        await session.execute(text("select work_id from works where work_id=:id for share"),
+                              {"id": request.target_work_id})
+        await session.execute(text("""select submission_id from exhibition_submissions
+            where work_id=:id and status='approved' order by submission_id for share"""),
+                              {"id": request.target_work_id})
         work_exists = await session.scalar(text("select exists(select 1 from inkfig_internal.visible_works where work_id=:work_id and owner_user_id=:owner_id and status='published')"), {"work_id": request.target_work_id, "owner_id": request.target_user_id})
         if not work_exists:
             raise HTTPException(404, "The reported work is unavailable.")
     try:
-        await session.execute(text("insert into content_reports(reporter_user_id,target_type,target_user_id,target_work_id,reason_code,details) values(:reporter,:target_type,:target_user,:target_work,:reason,:details)"), {"reporter": principal.user_id, "target_type": request.target_type, "target_user": request.target_user_id, "target_work": request.target_work_id, "reason": request.reason_code, "details": request.details})
+        created = await session.execute(text("""
+            insert into content_reports(reporter_user_id,target_type,target_user_id,target_work_id,
+                                        reason_code,details,work_title_snapshot)
+            select :reporter,:target_type,:target_user,:target_work,:reason,:details,
+                (select title from works where work_id=cast(:target_work as uuid))
+            where not exists (
+                select 1 from content_reports where reporter_user_id=:reporter
+                and status<>'pending' and reviewed_at>clock_timestamp()-interval '24 hours'
+                and target_type=:target_type and
+                ((target_type='work' and target_work_id=:target_work)
+                  or (target_type='user' and target_user_id=:target_user))
+            ) returning report_id
+        """), {"reporter": principal.user_id, "target_type": request.target_type,
+               "target_user": request.target_user_id, "target_work": request.target_work_id,
+               "reason": request.reason_code, "details": request.details})
+        if created.first() is None:
+            raise HTTPException(429, "Wait 24 hours after resolution before reporting this subject again.")
         await session.commit()
         await notify_report_managers(session)
     except IntegrityError as error:
         await session.rollback()
+        if getattr(error.orig, "sqlstate", None) != "23505":
+            raise
         raise HTTPException(409, "You have already reported this subject.") from error
     return Response(status_code=204)
 
@@ -201,23 +250,35 @@ async def create_report(request: CreateReportRequest, principal: Annotated[Princ
 async def list_reports(
     _: Annotated[Principal, Depends(require_permission("reports.manage"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
-    status: str | None = Query(default=None, pattern="^(pending|reviewed|dismissed|actioned)$"),
+    status: str | None = Query(default=None, pattern="^(pending|dismissed|actioned|history)$"),
     limit: int = Query(25, ge=1, le=100), cursor: int = Query(0, ge=0, le=100_000),
     target_type: Literal["work", "user"] | None = None,
     reason_code: str | None = Query(default=None, pattern="^(harassment|hate_speech|sexual_content|explicit_content|violence|spam|copyright|impersonation|other)$"),
     sort: Literal["newest", "oldest"] = "newest",
+    action: Literal["dismissed", "post_deleted", "exhibition_removed", "suspended", "related", "unavailable", "legacy_action", "legacy_review"] | None = None,
 ) -> ReportPage:
-    parameters = {"status": status, "reason": reason_code, "target_type": target_type, "limit": limit + 1, "cursor": cursor}
-    # Tab totals share status/reason scope but not the selected type; never count only a page.
-    counts = (await session.execute(text("""
-        select count(*) as all_count,
-            count(*) filter (where target_type='work') as work_count,
-            count(*) filter (where target_type='user') as user_count
-        from content_reports r
-        where (cast(:status as text) is null or r.status=cast(:status as text))
-          and (cast(:reason as text) is null or r.reason_code=cast(:reason as text))
-    """), {"status": status, "reason": reason_code})).mappings().one()
+    scope = {"status": status, "reason": reason_code, "action": action}
+    parameters = {**scope, "target_type": target_type, "limit": limit + 1, "cursor": cursor}
+    match = """
+        (cast(:status as text) is null or r.status=cast(:status as text)
+         or (cast(:status as text)='history' and r.status<>'pending'))
+        and (cast(:reason as text) is null or r.reason_code=cast(:reason as text))
+        and (cast(:action as text) is null or exists (
+             select 1 from inkfig_internal.report_action_history h
+             where h.report_id=r.report_id and h.action=:action))
+    """
+    counts = (await session.execute(text(f"""
+        select count(*) filter(where matches) as all_count,
+            count(*) filter(where matches and target_type='work') as work_count,
+            count(*) filter(where matches and target_type='user') as user_count,
+            count(*) filter(where status='pending' and target_type='user') as pending_user,
+            count(*) filter(where status='pending' and target_type='work') as pending_work,
+            count(*) filter(where status<>'pending') as history_count
+        from (select target_type,status,({match}) as matches from content_reports r) scoped
+    """), scope)).mappings().one()
     type_counts = {"all": int(counts["all_count"]), "work": int(counts["work_count"]), "user": int(counts["user_count"])}
+    queues = {"work": int(counts["pending_work"]), "user": int(counts["pending_user"]), "history": int(counts["history_count"])}
+    order = "r.reviewed_at" if status in ("history", "dismissed", "actioned") else "r.created_at"
     direction = "asc" if sort == "oldest" else "desc"
     rows = (await session.execute(text(f"""
         select r.*, coalesce(reporter.full_name,'Unknown account') reporter_name,
@@ -225,7 +286,22 @@ async def list_reports(
                coalesce(reporter_account.reporting_blocked,false) and
                coalesce(inkfig_internal.block_until(reporter_account.user_id,'reporting'),'infinity')>statement_timestamp() reporter_reporting_blocked,
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
-               coalesce(target.full_name,'Removed account') target_user_name, w.title target_work_title,
+               coalesce(target.full_name,'Removed account') target_user_name, coalesce(w.title,r.work_title_snapshot) target_work_title,
+                exists(select 1 from inkfig_internal.regular_work_ids g where g.work_id=w.work_id and w.status='published') regular_work,
+                coalesce((select jsonb_agg(jsonb_build_object('exhibition_id',s.exhibition_id,'name',e.name)
+                                    order by e.event_at desc,s.exhibition_id)
+                          from exhibition_submissions s join exhibitions e using(exhibition_id)
+                          where s.work_id=w.work_id and s.status='approved' and s.user_id=r.target_user_id
+                          and e.event_at<=statement_timestamp()),'[]'::jsonb) exhibitions,
+                coalesce((select jsonb_agg(jsonb_build_object(
+                    'action',h.action,'actor_name',p.full_name,'reason',h.reason,
+                    'duration_hours',h.duration_hours,'occurred_at',h.occurred_at,
+                    'source_report_id',h.source_report_id,'exhibition_name',e.name)
+                    order by h.occurred_at,h.event_id)
+                    from inkfig_internal.report_action_history h
+                    left join user_profiles p on p.user_id=h.actor_id
+                    left join exhibitions e on e.exhibition_id=h.exhibition_id
+                    where h.report_id=r.report_id),'[]'::jsonb) history,
                coalesce(visible.work_id is not null and work_owner.account_status='active',false) target_work_available,
                coalesce(w.status='published',false) target_work_published,
                coalesce(target_account.account_status='active',false) target_user_active
@@ -238,10 +314,9 @@ async def list_reports(
         left join works w on w.work_id=r.target_work_id
         left join inkfig_internal.visible_works visible on visible.work_id=w.work_id
         left join user_accounts work_owner on work_owner.user_id=w.owner_user_id
-        where (cast(:status as text) is null or r.status=cast(:status as text))
-          and (cast(:reason as text) is null or r.reason_code=cast(:reason as text))
+        where {match}
           and (cast(:target_type as text) is null or r.target_type=cast(:target_type as text))
-        order by r.created_at {direction}, r.report_id {direction} limit :limit offset :cursor
+        order by {order} {direction}, r.report_id {direction} limit :limit offset :cursor
     """), parameters)).mappings().all()
     items = []
     storage = avatar_storage_for(get_settings()) if any(row["reporter_avatar_path"] for row in rows[:limit]) else None
@@ -249,17 +324,14 @@ async def list_reports(
         data = dict(row)
         path = data.pop("reporter_avatar_path")
         items.append(ReportItem(**data, reporter_avatar_url=storage.public_url(path) if storage and path else None))
-    return ReportPage(items=items, next_cursor=cursor + limit if len(rows) > limit else None, total=type_counts[target_type or "all"], type_counts=type_counts)
+    return ReportPage(items=items, next_cursor=cursor + limit if len(rows) > limit else None, total=type_counts[target_type or "all"], type_counts=type_counts, queue_counts=queues)
 
 
 @router.patch("/{report_id}", status_code=204)
 async def review_report(report_id: UUID, request: ReviewReportRequest, principal: Annotated[Principal, Depends(require_permission("reports.manage"))], session: Annotated[AsyncSession, Depends(get_database_session)]) -> Response:
     notes = " ".join(request.notes.split()) if request.notes else None
     result = await session.execute(text("""
-        update content_reports set status=:status, reviewer_user_id=:reviewer,
-            reviewer_notes=:notes, reviewed_at=now()
-        where report_id=:report_id and (status='pending' or (status='reviewed' and :status='dismissed'))
-        returning report_id
+        select inkfig_internal.take_report_action(:report_id,:reviewer,:status,:notes)
     """), {"status": request.status, "reviewer": principal.user_id, "notes": notes, "report_id": report_id})
     if result.scalar_one_or_none() is None:
         await raise_report_conflict(session, report_id)
@@ -287,10 +359,9 @@ async def suspend_report_target(
     if request.is_active:
         raise HTTPException(422, "A report can only suspend an account.")
     target = await session.scalar(text("""
-        update content_reports set status='actioned', reviewer_user_id=:actor, reviewed_at=now()
-        where report_id=:id and status <> 'dismissed'
-        returning target_user_id
-    """), {"id": report_id, "actor": principal.user_id})
+        select inkfig_internal.take_report_action(:id,:actor,'suspended',:reason,:hours)
+    """), {"id": report_id, "actor": principal.user_id, "reason": request.reason,
+           "hours": request.duration_hours})
     if target is None:
         await raise_report_conflict(session, report_id)
     active = await session.scalar(text("""
