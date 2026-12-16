@@ -5079,3 +5079,86 @@ Direct release to AWS user API and Cloudflare frontend. No environment or migrat
 ### Notes
 
 Older clients can still show Viewer as an option. The API rejects that change. No Flutter release.
+
+
+## 2026-12-16 - Enforce live session state and disconnect revoked sockets
+
+### Request
+
+Apply account bans and permission changes to signed-in users while preserving unrelated access after action-specific restrictions.
+
+### Changes
+
+- Protected routes resolve the live account, role and permissions once per request. A version check under an account lock prevents a stale refresh or login from issuing a new refresh token. Revocation detaches sockets in the same commit as invalidation. After commit the API sends session.revoked and attempts to close each connection. Ticket issuance and connection validate the version. The API role can DELETE only the notification API connection paths on the production stage.
+- No changes to block scopes, durations or anonymous browsing rules.
+
+### Repositories
+
+- `inkfig-user-system` ? session validation and socket revocation
+- `inkfig-main-system` ? protected work and exhibition requests
+- `inkfig-user-FE` ? browser sign-out and refresh handling
+
+### Files
+
+- `src/app/services/authentication_service.py` ? check the expected version at session issuance
+- `src/entities/repositories/authentication.py` ? check the expected version at session issuance
+- `src/infrastructure/repositories/administration_repository.py` ? include socket revocation in session invalidation
+- `src/infrastructure/repositories/authentication_repository.py` ? check the expected version at session issuance
+- `src/infrastructure/repositories/password_reset_repository.py` ? include socket revocation in session invalidation
+- `src/infrastructure/repositories/settings_repository.py` ? include socket revocation in session invalidation
+- `src/interface/api/routes/authentication.py` ? expire invalid session cookies
+- `src/interface/api/routes/notifications.py` ? use versioned WebSocket tickets
+- `src/interface/dependencies/authorization.py` ? resolve live permissions and reject stale access
+- `src/websocket_handler.py` ? use versioned WebSocket tickets
+- `template.yaml` ? scope disconnect permission to the notification API
+- `tests/test_admin_profile_edit.py` ? regression coverage or current-version authentication fixture
+- `tests/test_authentication.py` ? regression coverage or current-version authentication fixture
+- `tests/test_first_login.py` ? regression coverage or current-version authentication fixture
+- `tests/test_password_reset.py` ? regression coverage or current-version authentication fixture
+- `tests/test_report_live_counts.py` ? regression coverage or current-version authentication fixture
+- `tests/test_role_assignment.py` ? regression coverage or current-version authentication fixture
+- `tests/test_server_filtered_pagination.py` ? regression coverage or current-version authentication fixture
+- `src/infrastructure/integrations/session_revocation.py` ? detach, notify and disconnect sockets
+- `src/infrastructure/repositories/session_access.py` ? indexed account and grant lookup
+- `tests/session_fixture.py` ? regression coverage or current-version authentication fixture
+- `tests/test_session_enforcement.py` ? regression coverage or current-version authentication fixture
+- `docs/agent/PROJECT_STATE.md` and `docs/collaboration/tasks/INKFIG-SESSION-093.md` ? handoff
+
+### API
+
+- Protected requests require an active verified account with matching access-token version. Invalid session returns 401 and missing grants return 403. No new HTTP fields.
+- `POST /api/v1/auth/refresh` clears cookies on invalid refresh. `POST /api/v1/notifications/socket-ticket` signs a versioned ticket. WebSocket adds `session.revoked`.
+
+### Database
+
+No migration required. Reuse account, role, refresh token and WebSocket connection rows and existing indexes.
+
+### Permissions and scope
+
+Existing backend role and resource permissions remain required. Account restrictions affect all sessions. Publishing, participation and reporting blocks are specific to their scopes.
+
+### Frontend
+
+Browser session removal clears cached data in open tabs. No route or form changes.
+
+### Verification
+
+- [passed] python -m pytest -q (201 passed, 1 skipped)
+- [passed] python -m mypy src tests (141 files)
+- [passed] sam validate --region eu-west-1 and sam build ApiFunction
+- [passed] Both Lambda checksums matched. Health returned 200. Anonymous ticket, counter and administration requests returned 401.
+- [not run] Live suspension of a real user ? exercised with controlled fixtures instead.
+
+### Deployment
+
+Direct CloudFormation deployment of ApiFunction, WebSocketFunction and scoped ManageConnections permission. The dependent HTTP and WebSocket integration references were refreshed. No migration or new environment variable.
+
+### Git
+
+- Branch: `fix/session-enforcement-093` to `main`
+- Commit: `571bfef`
+- Push: successful
+
+### Notes
+
+No real account was suspended to test this. WebSocket delivery is best effort. A disconnected browser can retain a stale view until its next authenticated request. Requests already authorized and previously issued signed media URLs are not retroactively canceled.
