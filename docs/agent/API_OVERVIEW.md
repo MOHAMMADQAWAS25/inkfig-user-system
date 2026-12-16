@@ -66,3 +66,5 @@ Root/prefixed /health are infrastructure checks only. Preserve error codes401/40
 404/409/422/429/503 per endpoint. Do not expose reset eligibility, private codes,
 other users' notification payloads or credentials. Main depends on shared user tables,
 JWT issuer/key and notification transport; coordinate contract changes first.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). GET /api/v1/admin/users/{user_id}/verification (users.status.manage) returns private details on demand. POST requires users.verify and system_administrator, email, reason and ownership_confirmed=true. Conflict 409 on stale or ineligible signup.

@@ -100,3 +100,5 @@ Do not run manual migrations/deployments or production fixtures without explicit
 3. Confirm human -> checkout/session mappings and integration owner for shared changes.
 4. On next implementation, inspect current source and relevant memory; update its handoff.
 5. Request explicit approval for manual migration/deploy/production mutation if needed.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Account verification is available in System Administration. User migration 033 precedes the API and web release.

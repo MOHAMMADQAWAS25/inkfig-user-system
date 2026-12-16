@@ -27,3 +27,5 @@ This repo renders no frontend UI. See
 - First-login reminder: one-time primary login response flag; optional backup-email setup.
 - The frontend /notifications route remains a placeholder despite implemented panel/transport.
 Actual rendering/RTL/loading/errors live in frontend; HTTP contracts here are not UI prototypes.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). System Administration → User Management shows a verification shield for manageable accounts. The dialog is localized in English and Arabic.

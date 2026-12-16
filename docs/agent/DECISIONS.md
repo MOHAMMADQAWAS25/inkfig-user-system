@@ -28,7 +28,7 @@ source and cited feature docs specify current behavior.
 - Registration primary email: eight digits@students.hebron.edu or valid @hebron.edu;
   required full name/10-digit phone/gender/past DOB/password+confirmation.
   Backend validates; [DTO](../../src/entities/dto/registration.py).
-- Account activation requires emailed code verification. The user API sends codes via SES.
+- Standard signup uses emailed verification codes through SES. See the manual exception in INKFIG-VERIFY-099.
 - Roles: viewer, user, supervisor, admin, system_administrator; permissions are separate.
   [Role enum](../../src/entities/enums/role.py), authorization dependency and administration service.
   New ordinary accounts start user; admin cannot grant/administer equal/higher hierarchy
@@ -47,3 +47,5 @@ source and cited feature docs specify current behavior.
 - 2026-11-15 owner workflow: independent clones, direct-main routine verified changes,
   bounded memory, published task claims, no implicit manual production operations.
   Supersedes old complete-feature-log rereads, never log history preservation.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Manual verification is an exception for independently confirmed email ownership. The current users.verify grant and system_administrator role are both required. Signup codes remain the default.

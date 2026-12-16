@@ -61,3 +61,5 @@ Updated: 2026-11-15. [Contracts](API_OVERVIEW.md); service/controller source is 
 4. Frontend refetches canonical inbox/count; opening panel marks read, toast alone does not.
 5. Offline users see persisted items later; reconnect/open recovers missed signals.
 6. Disconnect removes connection; stale send failures clean records per existing adapter.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Open the user row shield for details. Resend uses normal code limits. A manual confirmation activates only a pending signup and invalidates outstanding codes. Failed notice delivery is reported separately.

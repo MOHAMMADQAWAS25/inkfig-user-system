@@ -50,3 +50,5 @@ Updated: 2026-11-15. Models/migrations are source of exact columns/FKs:
 - Report restrictions apply to reporter; moderation target and reporter are distinct IDs.
 - Operation-specific active/verified/hierarchy guards vary; trace real service/repository.
 - Purging expired/used verification/reset codes remains deferred, not an existing general job.
+
+2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Manual verification records the account, reviewer, timestamp and private reason in inkfig_internal.manual_email_verifications. An existing timestamp without an audit row or matching consumed code has an unknown method.
