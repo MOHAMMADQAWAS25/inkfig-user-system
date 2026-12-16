@@ -12,6 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.db.postgres.session import get_database_session
+from src.infrastructure.config.settings import get_settings
+from src.infrastructure.integrations.avatar_storage import avatar_storage_for
 from src.infrastructure.integrations.notification_realtime import (
     publish_reports_changed,
 )
@@ -56,6 +58,7 @@ class ReportItem(BaseModel):
     report_id: UUID
     reporter_user_id: UUID
     reporter_name: str
+    reporter_avatar_url: str | None = None
     reporter_reporting_blocked: bool = False
     reporter_can_be_restricted: bool = False
     target_type: str
@@ -218,6 +221,7 @@ async def list_reports(
     direction = "asc" if sort == "oldest" else "desc"
     rows = (await session.execute(text(f"""
         select r.*, coalesce(reporter.full_name,'Unknown account') reporter_name,
+               reporter.avatar_object_path reporter_avatar_path,
                coalesce(reporter_account.reporting_blocked,false) and
                coalesce(inkfig_internal.block_until(reporter_account.user_id,'reporting'),'infinity')>statement_timestamp() reporter_reporting_blocked,
                coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
@@ -239,7 +243,13 @@ async def list_reports(
           and (cast(:target_type as text) is null or r.target_type=cast(:target_type as text))
         order by r.created_at {direction}, r.report_id {direction} limit :limit offset :cursor
     """), parameters)).mappings().all()
-    return ReportPage(items=[ReportItem(**row) for row in rows[:limit]], next_cursor=cursor + limit if len(rows) > limit else None, total=type_counts[target_type or "all"], type_counts=type_counts)
+    items = []
+    storage = avatar_storage_for(get_settings()) if any(row["reporter_avatar_path"] for row in rows[:limit]) else None
+    for row in rows[:limit]:
+        data = dict(row)
+        path = data.pop("reporter_avatar_path")
+        items.append(ReportItem(**data, reporter_avatar_url=storage.public_url(path) if storage and path else None))
+    return ReportPage(items=items, next_cursor=cursor + limit if len(rows) > limit else None, total=type_counts[target_type or "all"], type_counts=type_counts)
 
 
 @router.patch("/{report_id}", status_code=204)

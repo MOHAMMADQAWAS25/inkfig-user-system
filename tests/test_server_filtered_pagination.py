@@ -82,7 +82,7 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
         with Session(engine) as session:
             for sql in [
                 "create table content_reports (report_id text,reporter_user_id text,target_type text,target_user_id text,target_work_id text,reason_code text,details text,status text,reviewer_notes text,created_at text,reviewed_at text)",
-                "create table user_profiles (user_id text,full_name text)",
+                "create table user_profiles (user_id text,full_name text,avatar_object_path text)",
                 "create table user_accounts (user_id text,reporting_blocked boolean,account_status text)",
                 "create table user_roles (user_id text,role_code text)",
                 "create table works (work_id text,title text,status text,owner_user_id text)",
