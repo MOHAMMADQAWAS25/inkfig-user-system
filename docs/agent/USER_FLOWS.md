@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-17 - [INKFIG-ACCESS-1217](../collaboration/tasks/INKFIG-ACCESS-1217.md). Reviewers choose Yes or No when rejecting. Artists may resubmit only eligible attempts. Admins can edit other users’ eligible work without an upload button. Mention and sidebar searches cancel stale requests.
+
 2026-12-17 - [INKFIG-REJECTION-1217](../collaboration/tasks/INKFIG-REJECTION-1217.md). A reviewer must choose Yes or No. An eligible artist can retry the latest allowed rejection. Deleted files require a replacement. Withdrawal decisions do not ask this question.
 
 2026-12-15 - [INKFIG-EMAIL-072](../collaboration/tasks/INKFIG-EMAIL-072.md). All four InkFig SES templates use English in their subjects, HTML and plain text. Names and moderator-entered reasons retain their original language. In-app notifications still support Arabic and English.

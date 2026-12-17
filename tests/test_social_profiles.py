@@ -139,3 +139,24 @@ async def test_profile_search_returns_a_continuation_cursor() -> None:
     assert len(results) == 2
     assert next_cursor == 2
     assert repository.search_limit == 3
+
+
+@pytest.mark.parametrize("value, expected", [("م", "م"), ("x", "x"), ("%", "!%"), ("_", "!_"), ("!_%", "!!!_!%")])
+def test_profile_name_query_treats_wildcards_literally(value: str, expected: str) -> None:
+    from src.infrastructure.repositories.social_profile_repository import _literal_name_query
+
+    assert _literal_name_query(value) == expected
+
+
+@pytest.mark.asyncio
+async def test_single_letter_search_and_empty_input() -> None:
+    from fastapi import HTTPException
+    from src.interface.api.routes.social_profiles import search_profiles
+
+    repo = SocialProfileRepositoryStub()
+    service = SocialProfileService(repo)
+    await search_profiles(service, " م ", 8, 0)
+    assert repo.search_query == "م"
+    with pytest.raises(HTTPException) as error:
+        await search_profiles(service, " ", 8, 0)
+    assert error.value.status_code == 422

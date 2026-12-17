@@ -15,6 +15,11 @@ from src.infrastructure.integrations.notification_realtime import (
 )
 
 
+def _literal_name_query(query: str) -> str:
+    # A single % or _ must not match every account.
+    return query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+
+
 class SqlAlchemySocialProfileRepository:
     def __init__(self, session: AsyncSession, storage: ProfileAvatarStorage) -> None:
         self._session, self._storage = session, storage
@@ -32,14 +37,14 @@ class SqlAlchemySocialProfileRepository:
                     where p.is_active = true
                       and a.account_status = 'active'
                       and a.email_verified_at is not null
-                      and lower(p.full_name) like '%' || lower(:query) || '%'
+                      and lower(p.full_name) like '%' || lower(:query) || '%' escape '!'
                     order by
-                      case when lower(p.full_name) like lower(:query) || '%' then 0 else 1 end,
+                      case when lower(p.full_name) like lower(:query) || '%' escape '!' then 0 else 1 end,
                       lower(p.full_name), p.user_id
                     limit :limit offset :offset
                     """
                 ),
-                {"query": query, "limit": limit, "offset": offset},
+                {"query": _literal_name_query(query), "limit": limit, "offset": offset},
             )
         ).mappings()
         return [
