@@ -5508,3 +5508,53 @@ feat/rejection-choice-1217 integrated with origin/main for direct release.
 ### Notes
 
 Existing rejected entries keep retry eligibility. No live moderation decision or file deletion was performed.
+
+## 2026-12-18 - INKFIG-VERIFY-1218
+
+### Request
+
+Help users finish verification after leaving signup without weakening password-first sign in.
+
+### Changes
+
+Standalone email verification is available from sign in and password reset. Existing signup still enters the code step directly.
+
+### Repositories
+
+inkfig-user-system, inkfig-user-FE
+
+### Files
+
+RegistrationService, PasswordResetService, registration and password reset tests, agent notes and task handoff.
+
+### API
+
+POST /auth/resend-verification returns the normal cooldown response when no pending challenge exists, with no delivery. Missing challenges at code entry follow the invalid-code path. Reset requests before verification use a separate throttling identifier.
+
+### Database
+
+No migration required. Reuse pending verification records and email rate limits. No new account is created during recovery. Throttling keys are hashed and separated from actual signup/reset delivery for ineligible attempts.
+
+### Permissions and scope
+
+Keep password checks first. Use neutral wording for unknown addresses. Never store a password, code or reset token in navigation state. Only pending registrations receive verification codes and only verified accounts receive reset codes.
+
+### Frontend
+
+English and Arabic recovery links, university email entry, edit-address and existing-code options, resend timer and explicit continuation to sign in or password reset. A correct password plus a verification-required response opens a prominent action.
+
+### Verification
+
+231 tests passed, one skipped. mypy clean on 142 files.
+
+### Deployment
+
+Direct release to the user API on AWS and Cloudflare version 4f2c02f7-c39d-4d9b-80fb-1fcb69b3cfab. Verified API health and checksum. Initial mixed HTML responses cleared during propagation. Two consecutive checks of all six English and Arabic auth routes returned the new build. JS and CSS SHA-256 matched.
+
+### Git
+
+feat/verify-recovery-1218 to main, direct release.
+
+### Notes
+
+No production email sent or live account modified for testing. Existing recovery destination selection and suspension handling are unchanged.

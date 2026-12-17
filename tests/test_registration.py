@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
@@ -391,3 +391,27 @@ def test_registration_rejects_names_outside_new_bounds(name: str) -> None:
 def test_registration_accepts_name_boundaries() -> None:
     assert registration_request(full_name="abc").full_name == "abc"
     assert registration_request(full_name="a" * 60).full_name == "a" * 60
+
+
+@pytest.mark.asyncio
+async def test_verification_recovery_is_neutral_and_does_not_consume_signup_quota() -> None:
+    repo = FakeProfileRepository()
+    gateway = FakeEmailGateway()
+    limiter = FakeRateLimitRepository([
+        EmailCodeRateDecision(allowed=True, retry_after_seconds=60) for _ in range(3)
+    ])
+    service = RegistrationService(repo, gateway, FakePasswordHasher(), "test-secret", rate_limit_repository=limiter)
+    request = registration_request()
+    neutral = await service.resend_verification(request.email)
+    assert not gateway.code and repo.challenge is None
+    with pytest.raises(VerificationCodeInvalidError):
+        await service.verify_email(request.email, "123456")
+    await service.register(request)
+    assert repo.challenge is not None
+    repo.challenge.sent_at -= timedelta(minutes=2)
+    gateway.code = ""
+    assert await service.resend_verification(request.email) == neutral
+    assert limiter.identifiers[0] != limiter.identifiers[1] == limiter.identifiers[2]
+    assert len(gateway.code) == 6
+    await service.verify_email(request.email, gateway.code)
+    assert repo.activated

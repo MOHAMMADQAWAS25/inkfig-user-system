@@ -67,7 +67,10 @@ class PasswordResetService:
                 message="Choose primary or backup email before sending a reset code.",
                 resend_after_seconds=0,
             )
-        rate = await self._reserve_email_send(email)
+        # A neutral request before verification must not suppress the first
+        # actual reset code immediately after the user finishes verification.
+        eligible = user is not None and user.email_verified_at is not None
+        rate = await self._reserve_email_send(email if eligible else f"ineligible:{email}")
         response = PasswordResetRequestResponse(
             expires_in_seconds=self._code_ttl_minutes * 60,
             resend_after_seconds=rate.retry_after_seconds,

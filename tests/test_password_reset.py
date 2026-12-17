@@ -283,3 +283,21 @@ async def test_suspension_blocks_both_reset_destinations() -> None:
     with pytest.raises(AccountAdminSuspendedError):
         await service.request(user.email, "backup")
     assert not gateway.messages
+
+
+@pytest.mark.asyncio
+async def test_unverified_reset_cannot_delay_first_eligible_reset() -> None:
+    user = make_user()
+    auth = FakeAuthenticationRepository(user.model_copy(update={"email_verified_at": None, "is_active": False}))
+    repo = FakeResetRepository(user.email)
+    gateway = FakeEmailGateway()
+    limiter = FakeRateLimitRepository(EmailCodeRateDecision(allowed=True, retry_after_seconds=60))
+    service = PasswordResetService(auth, repo, gateway, Pbkdf2PasswordHasher(), SECRET,
+                                   rate_limit_repository=limiter)
+    neutral = await service.request(user.email)
+    before = limiter.identifier_hash
+    assert before and not gateway.messages and repo.challenge is None
+    auth.user = user
+    assert await service.request(user.email) == neutral
+    assert limiter.identifier_hash != before
+    assert len(gateway.messages) == 1
