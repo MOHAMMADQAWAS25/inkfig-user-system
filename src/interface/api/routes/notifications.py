@@ -33,6 +33,7 @@ class NotificationItem(BaseModel):
     submission_id: UUID | None = None
     exhibition_name: str | None = None
     decision_reason: str | None = None
+    allow_resubmission: bool | None = None
     restriction: dict[str, str | None] | None = None
 
 
@@ -110,10 +111,14 @@ async def list_notifications(
                coalesce(p.full_name, 'InkFig artist') actor_name,
                p.avatar_object_path, n.work_id, coalesce(n.work_title_snapshot, w.title) work_title,
                n.created_at, n.read_at,
-               n.exhibition_id,n.submission_id,n.exhibition_name,n.decision_reason,n.restriction
+               n.exhibition_id,n.submission_id,n.exhibition_name,n.decision_reason,n.restriction,
+               s.allow_resubmission
         from notifications n
         left join user_profiles p on p.user_id = n.actor_user_id
         left join works w on w.work_id = n.work_id
+        left join exhibition_submissions s on n.event_type='submission_rejected'
+            and s.submission_id=n.submission_id and s.user_id=n.recipient_user_id
+            and s.exhibition_id=n.exhibition_id and s.status='rejected'
         where n.recipient_user_id = :recipient and {VISIBLE_NOTIFICATION_SQL}
         order by n.created_at desc, n.notification_id desc limit :limit offset :cursor
     """),
@@ -146,6 +151,7 @@ async def list_notifications(
                 submission_id=row.submission_id,
                 exhibition_name=row.exhibition_name,
                 decision_reason=row.decision_reason, restriction=row.get("restriction"),
+                allow_resubmission=row.get("allow_resubmission"),
             )
             for row in rows[:limit]
         ],

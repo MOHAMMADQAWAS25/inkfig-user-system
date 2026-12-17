@@ -1,5 +1,7 @@
 # Screens supported by the user backend
 
+2026-12-17 - [INKFIG-REJECTION-1217](../collaboration/tasks/INKFIG-REJECTION-1217.md). Review submissions resets the required choice on each rejection. Personal History, details and notifications explain the decision. A locked entry has no retry link.
+
 2026-12-15 - [INKFIG-RESTRICTIONS-070](../collaboration/tasks/INKFIG-RESTRICTIONS-070.md). English and Arabic controls in System Administration, Reports and exhibition menus use Always by default, 1 hour, 1 day, 7 days or 30 days. Reviewer badges show scope and details. Notices include reasons, duration, local expiry and remaining restrictions. Account status changes also use SES.
 
 2026-12-15 - [INKFIG-SES-ONLY-065](../collaboration/tasks/INKFIG-SES-ONLY-065.md). No UI changes. Signup and password reset email templates include the InkFig logo, escaped name, purpose, code and expiry, with a plain text alternative.

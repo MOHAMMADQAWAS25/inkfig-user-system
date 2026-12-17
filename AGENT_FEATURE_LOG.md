@@ -5406,3 +5406,54 @@ Separate pending account and post reports, retire Mark reviewed, show the total 
 
 ### Notes
 Old actions are identified as deletions only when an audit matches. Unknown historical decisions remain labelled as earlier actions.
+
+
+## 2026-12-17 - INKFIG-REJECTION-1217
+
+### Request
+
+Require an explicit resubmission decision on exhibition rejection.
+
+### Changes
+
+Keep the decision per attempt. Check the stored choice for reuse and replacement, including final publication. Replayed decisions cannot flip the choice.
+
+### Repositories
+
+inkfig-main-system, inkfig-user-system, inkfig-user-FE
+
+### Files
+
+src/interface/api/routes/notifications.py, tests/test_notification_counts.py, docs/agent, docs/collaboration/tasks/INKFIG-REJECTION-1217.md
+
+### API
+
+PATCH /api/v1/exhibitions/{id}/submissions/{sid} requires boolean allow_resubmission for rejection, alongside the reason. Private history, attempts and rejection notifications carry the decision.
+
+### Database
+
+No migration required in this repository. Main migration 059 adds exhibition_submissions.allow_resubmission, default false. Previously rejected entries retain permission. Only a rejected attempt can be retried.
+
+### Permissions and scope
+
+Existing exhibitions.manage and participation checks. A decision applies to one attempt. No new permission.
+
+### Frontend
+
+Review submissions resets the required choice on each rejection. Personal History, details and notifications explain the decision. A locked entry has no retry link.
+
+### Verification
+
+223 passed, 1 skipped. mypy passed on 142 files.
+
+### Deployment
+
+Pending explicit release approval. No production migration or release.
+
+### Git
+
+feat/rejection-choice-1217
+
+### Notes
+
+The live preflight found nine rejected submissions. Migration 058 is independent. See the task handoff for release order and rollback.
