@@ -9,7 +9,9 @@ from src.entities.dto.authentication import (
     PasswordResetVerifyResponse,
 )
 from src.entities.dto.email_code_rate_limit import EmailCodeRateDecision
+from src.entities.exceptions.email_code_rate_limit import EmailCodeRateLimitExceededError
 from src.entities.exceptions.authentication import (
+    PasswordResetUnavailableError,
     PasswordResetAttemptsExceededError,
     PasswordResetCodeExpiredError,
     PasswordResetCodeInvalidError,
@@ -67,7 +69,7 @@ class PasswordResetService:
                 message="Choose primary or backup email before sending a reset code.",
                 resend_after_seconds=0,
             )
-        # A neutral request before verification must not suppress the first
+        # An ineligible request before verification must not suppress the first
         # actual reset code immediately after the user finishes verification.
         eligible = user is not None and user.email_verified_at is not None
         rate = await self._reserve_email_send(email if eligible else f"ineligible:{email}")
@@ -77,12 +79,12 @@ class PasswordResetService:
             hourly_limit_reached=rate.hourly_limit_reached,
         )
         if not rate.allowed:
-            return response
+            raise EmailCodeRateLimitExceededError(rate.retry_after_seconds)
         if user is None or user.email_verified_at is None:
-            return response
+            raise PasswordResetUnavailableError
         delivery_email = user.backup_email if destination == "backup" else user.email
         if not delivery_email:
-            return response
+            raise PasswordResetUnavailableError
         code = f"{secrets.randbelow(1_000_000):06d}"
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=self._code_ttl_minutes)
         created = await self._reset_repository.create_challenge(
@@ -91,7 +93,7 @@ class PasswordResetService:
             expected_backup_email=user.backup_email,
         )
         if not created:
-            return response
+            raise PasswordResetUnavailableError
         await self._email_gateway.send_password_reset_code(
             delivery_email, user.full_name, code, self._code_ttl_minutes
         )

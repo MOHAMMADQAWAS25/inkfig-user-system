@@ -9,7 +9,9 @@ from src.entities.dto.authentication import (
     PasswordResetVerifyRequest,
     PasswordResetVerifyResponse,
 )
+from src.entities.exceptions.email_code_rate_limit import EmailCodeRateLimitExceededError
 from src.entities.exceptions.authentication import (
+    PasswordResetUnavailableError,
     PasswordResetAttemptsExceededError,
     PasswordResetCodeExpiredError,
     PasswordResetCodeInvalidError,
@@ -34,6 +36,17 @@ async def request_password_reset(
 ) -> PasswordResetRequestResponse:
     try:
         return await controller.request(request)
+    except PasswordResetUnavailableError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="We couldn’t send a reset code. Check your email address or verify your account first.",
+        ) from error
+    except EmailCodeRateLimitExceededError as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Wait before requesting another reset code.",
+            headers={"Retry-After": str(error.retry_after_seconds)},
+        ) from error
     except AccountAdminSuspendedError as error:
         raise HTTPException(status_code=423, detail="Password reset is unavailable for an administrator-suspended account.") from error
     except EmailDeliveryError as error:

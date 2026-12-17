@@ -6,8 +6,10 @@ import pytest
 from src.app.services.password_reset_service import PasswordResetService
 from src.entities.dto.authentication import AuthenticatedUser, PasswordResetChallenge
 from src.entities.dto.email_code_rate_limit import EmailCodeRateDecision
+from src.entities.exceptions.email_code_rate_limit import EmailCodeRateLimitExceededError
 from src.entities.exceptions.authentication import (
     AccountAdminSuspendedError,
+    PasswordResetUnavailableError,
     PasswordResetAttemptsExceededError,
     PasswordResetCodeExpiredError,
     PasswordResetCodeInvalidError,
@@ -160,10 +162,10 @@ async def test_request_stores_a_hash_and_sends_six_digit_code() -> None:
 
 
 @pytest.mark.asyncio
-async def test_unknown_account_receives_neutral_response_without_email() -> None:
+async def test_unknown_account_cannot_request_reset() -> None:
     service, _, email_gateway = make_service(account_exists=False)
-    response = await service.request("87654321@students.hebron.edu")
-    assert response.message == "If the account exists, a reset code has been sent."
+    with pytest.raises(PasswordResetUnavailableError):
+        await service.request("87654321@students.hebron.edu")
     assert email_gateway.messages == []
 
 
@@ -204,7 +206,7 @@ async def test_invalid_reset_token_cannot_change_password() -> None:
 
 
 @pytest.mark.asyncio
-async def test_password_reset_hourly_lock_is_neutral_and_sends_no_email() -> None:
+async def test_password_reset_hourly_lock_returns_wait_and_sends_no_email() -> None:
     user = make_user()
     repository = FakeResetRepository(user.email)
     email_gateway = FakeEmailGateway()
@@ -224,11 +226,10 @@ async def test_password_reset_hourly_lock_is_neutral_and_sends_no_email() -> Non
         rate_limit_repository=rate_limit,
     )
 
-    response = await service.request(user.email)
-
-    assert response.message == "If the account exists, a reset code has been sent."
-    assert response.hourly_limit_reached is True
-    assert response.resend_after_seconds == 1800
+    with pytest.raises(EmailCodeRateLimitExceededError) as exc:
+        await service.request(user.email)
+    assert exc.value.retry_after_seconds == 1800
+    assert repository.challenge is None
     assert len(rate_limit.identifier_hash) == 64
     assert email_gateway.messages == []
 
@@ -268,7 +269,8 @@ async def test_explicit_destination_uses_saved_address_and_same_account_limiter(
 @pytest.mark.asyncio
 async def test_missing_backup_cannot_send_to_an_arbitrary_address() -> None:
     service, repository, gateway = make_service()
-    await service.request(repository.email, "backup")
+    with pytest.raises(PasswordResetUnavailableError):
+        await service.request(repository.email, "backup")
     assert gateway.messages == []
     assert repository.challenge is None
 
@@ -294,10 +296,40 @@ async def test_unverified_reset_cannot_delay_first_eligible_reset() -> None:
     limiter = FakeRateLimitRepository(EmailCodeRateDecision(allowed=True, retry_after_seconds=60))
     service = PasswordResetService(auth, repo, gateway, Pbkdf2PasswordHasher(), SECRET,
                                    rate_limit_repository=limiter)
-    neutral = await service.request(user.email)
+    with pytest.raises(PasswordResetUnavailableError):
+        await service.request(user.email)
     before = limiter.identifier_hash
     assert before and not gateway.messages and repo.challenge is None
     auth.user = user
-    assert await service.request(user.email) == neutral
+    assert (await service.request(user.email)).resend_after_seconds == 60
     assert limiter.identifier_hash != before
     assert len(gateway.messages) == 1
+
+
+@pytest.mark.asyncio
+async def test_recovery_route_errors_do_not_disclose_individual_account_states() -> None:
+    from unittest.mock import AsyncMock
+
+    from fastapi import HTTPException
+
+    from src.entities.dto.authentication import PasswordResetRequest
+    from src.entities.dto.registration import ResendVerificationRequest
+    from src.entities.exceptions.registration import VerificationNotFoundError
+    from src.interface.api.routes.password_reset import request_password_reset
+    from src.interface.api.routes.registration import resend_verification
+
+    controller = AsyncMock()
+    request = PasswordResetRequest(email="test@hebron.edu")
+    controller.request.side_effect = PasswordResetUnavailableError
+    with pytest.raises(HTTPException) as reset:
+        await request_password_reset(request, controller)
+    assert reset.value.status_code == 409
+    assert reset.value.detail == "We couldn’t send a reset code. Check your email address or verify your account first."
+    controller.request.side_effect = EmailCodeRateLimitExceededError(42)
+    with pytest.raises(HTTPException) as wait:
+        await request_password_reset(request, controller)
+    assert wait.value.status_code == 429 and wait.value.headers == {"Retry-After": "42"}
+    controller.resend_verification.side_effect = VerificationNotFoundError
+    with pytest.raises(HTTPException) as verify:
+        await resend_verification(ResendVerificationRequest(email=request.email), controller)
+    assert verify.value.status_code == 404 and verify.value.detail == "No pending verification was found."

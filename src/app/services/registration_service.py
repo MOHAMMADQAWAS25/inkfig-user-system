@@ -22,6 +22,7 @@ from src.entities.exceptions.registration import (
     VerificationAttemptsExceededError,
     VerificationCodeExpiredError,
     VerificationCodeInvalidError,
+    VerificationNotFoundError,
     VerificationResendTooSoonError,
 )
 from src.entities.repositories.email_code_rate_limit import EmailCodeRateLimitRepository
@@ -170,10 +171,9 @@ class RegistrationService:
     async def resend_verification(self, email: str) -> ResendVerificationResponse:
         challenge = await self._profile_repository.get_pending_verification(email)
         if challenge is None:
-            # Give the same response and throttling without creating a signup or
-            # consuming the real signup quota for this address.
-            rate = await self._reserve_email_send(f"no-pending:{email}")
-            return self._resend_response(email, rate)
+            # Throttle failed requests separately so they cannot delay signup.
+            await self._reserve_email_send(f"no-pending:{email}")
+            raise VerificationNotFoundError
         now = datetime.now(timezone.utc)
         cooldown_until = challenge.sent_at + timedelta(seconds=self._resend_cooldown_seconds)
         if cooldown_until > now:

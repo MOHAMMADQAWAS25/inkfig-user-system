@@ -5558,3 +5558,53 @@ feat/verify-recovery-1218 to main, direct release.
 ### Notes
 
 No production email sent or live account modified for testing. Existing recovery destination selection and suspension handling are unchanged.
+
+## 2026-12-18 - INKFIG-RECOVERY-1218
+
+### Request
+
+Use combined messages for missing or ineligible email recovery requests.
+
+### Changes
+
+Forgot Password and Verify Email now return to an editable email field with combined guidance if the requested code is unavailable. This supersedes the previous neutral request behavior.
+
+### Repositories
+
+inkfig-user-system, inkfig-user-FE
+
+### Files
+
+RegistrationService, PasswordResetService, reset route, authentication DTO and exception, registration and reset tests, agent notes and task handoff.
+
+### API
+
+POST /auth/password-reset/request returns 409 if there is no eligible destination. POST /auth/resend-verification returns 404 when no pending challenge exists. Both endpoints report throttling with 429 and Retry-After. No new response fields.
+
+### Database
+
+No migration. Existing separate hashed quotas continue to prevent an ineligible attempt from delaying the first eligible code. Verification and reset challenges retain their existing lifetimes.
+
+### Permissions and scope
+
+The owner requested combined errors to avoid suggesting successful delivery. A single error groups multiple causes. Comparing success and error across endpoints still permits account enumeration. Revert to uniform responses for stronger privacy.
+
+### Frontend
+
+Localized inline alert below the email field with two recovery links. Editing the email clears the notice. Settings respects reset retry timing when the API provides it.
+
+### Verification
+
+232 tests passed, one skipped. mypy clean on 142 files.
+
+### Deployment
+
+Released directly to the AWS user API and Cloudflare Worker version 378f97f8-667a-4bda-bb9c-faf803d041bc. API checksum and health passed. All six localized auth page URLs returned 200. Live JavaScript and CSS hashes matched the build. Recovery flows used mocked responses in Chrome and unit tests.
+
+### Git
+
+feat/recovery-feedback-1218 to main, direct release.
+
+### Notes
+
+No production email sent or live account modified for testing. Existing recovery destination selection and suspension handling are unchanged.

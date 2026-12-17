@@ -17,6 +17,10 @@ class InvalidRefreshTokenError(AuthenticationError):
     """The refresh token is invalid, expired, or revoked."""
 
 
+class PasswordResetUnavailableError(AuthenticationError):
+    """No eligible reset destination is available."""
+
+
 class PasswordResetCodeInvalidError(AuthenticationError):
     pass
 

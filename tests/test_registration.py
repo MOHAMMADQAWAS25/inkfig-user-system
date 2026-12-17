@@ -18,6 +18,7 @@ from src.entities.enums.gender import Gender
 from src.entities.exceptions.registration import (
     VerificationCodeExpiredError,
     VerificationCodeInvalidError,
+    VerificationNotFoundError,
 )
 
 
@@ -394,7 +395,7 @@ def test_registration_accepts_name_boundaries() -> None:
 
 
 @pytest.mark.asyncio
-async def test_verification_recovery_is_neutral_and_does_not_consume_signup_quota() -> None:
+async def test_verification_recovery_without_pending_challenge_does_not_consume_signup_quota() -> None:
     repo = FakeProfileRepository()
     gateway = FakeEmailGateway()
     limiter = FakeRateLimitRepository([
@@ -402,7 +403,8 @@ async def test_verification_recovery_is_neutral_and_does_not_consume_signup_quot
     ])
     service = RegistrationService(repo, gateway, FakePasswordHasher(), "test-secret", rate_limit_repository=limiter)
     request = registration_request()
-    neutral = await service.resend_verification(request.email)
+    with pytest.raises(VerificationNotFoundError):
+        await service.resend_verification(request.email)
     assert not gateway.code and repo.challenge is None
     with pytest.raises(VerificationCodeInvalidError):
         await service.verify_email(request.email, "123456")
@@ -410,7 +412,8 @@ async def test_verification_recovery_is_neutral_and_does_not_consume_signup_quot
     assert repo.challenge is not None
     repo.challenge.sent_at -= timedelta(minutes=2)
     gateway.code = ""
-    assert await service.resend_verification(request.email) == neutral
+    response = await service.resend_verification(request.email)
+    assert response.email == request.email and response.resend_after_seconds == 60
     assert limiter.identifiers[0] != limiter.identifiers[1] == limiter.identifiers[2]
     assert len(gateway.code) == 6
     await service.verify_email(request.email, gateway.code)
