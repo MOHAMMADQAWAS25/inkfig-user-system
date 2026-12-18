@@ -3,12 +3,11 @@ from datetime import date
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-from src.entities.dto.registration import RegisterUserRequest
+from src.entities.dto.registration import AccountEmailResponse, RegisterUserRequest
 from src.entities.enums.gender import Gender
 
 
-class ProfileSettingsResponse(BaseModel):
-    email: str
+class ProfileSettingsResponse(AccountEmailResponse):
     backup_email: str | None = None
     full_name: str
     phone_number: str
@@ -28,7 +27,8 @@ class UpdateBackupEmailRequest(BaseModel):
         normalized = (value or "").strip().lower()
         if not normalized:
             return None
-        if not re.fullmatch(r"[a-z0-9][a-z0-9.]{0,63}@gmail\.com", normalized):
+        if (".." in normalized or ".@" in normalized or not (value or "").isascii()
+                or not re.fullmatch(r"[a-z0-9][a-z0-9.]{0,63}@gmail\.com", normalized)):
             raise ValueError("Enter a personal @gmail.com address.")
         return normalized
 

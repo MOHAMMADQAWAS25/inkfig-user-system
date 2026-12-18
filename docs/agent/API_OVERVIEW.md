@@ -78,3 +78,5 @@ other users' notification payloads or credentials. Main depends on shared user t
 JWT issuer/key and notification transport; coordinate contract changes first.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). GET /api/v1/admin/users/{user_id}/verification (users.status.manage) returns private details on demand. POST requires users.verify and system_administrator, email, reason and ownership_confirmed=true. Conflict 409 on stale or ineligible signup.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) Signup, session, settings and managed user responses expose read-only account_type. Non-students get no eligible exhibitions and admission fails with 403.

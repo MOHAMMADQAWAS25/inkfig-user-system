@@ -59,3 +59,5 @@ source and cited feature docs specify current behavior.
   Supersedes old complete-feature-log rereads, never log history preservation.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Manual verification is an exception for independently confirmed email ownership. The current users.verify grant and system_administrator role are both required. Signup codes remain the default.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) Derive account type from the existing primary address to avoid drift and classify current accounts without rewriting records. Teacher is a domain label, not a verified job title.

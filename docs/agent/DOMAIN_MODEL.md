@@ -62,3 +62,5 @@ Updated: 2026-11-15. Models/migrations are source of exact columns/FKs:
 - Purging expired/used verification/reset codes remains deferred, not an existing general job.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Manual verification records the account, reviewer, timestamp and private reason in inkfig_internal.manual_email_verifications. An existing timestamp without an audit row or matching consumed code has an unknown method.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) Primary email determines student (eight ASCII digits at students.hebron.edu), teacher (valid hebron.edu address) or no affiliation (legacy external account). Roles remain independent.

@@ -31,6 +31,7 @@ def test_auth_tokens_are_only_exposed_as_secure_http_only_cookies() -> None:
     public = session_response(issued).model_dump()
     cookies = response.headers.getlist("set-cookie")
 
+    assert public["account_type"] == "student"
     assert "access_token" not in public
     assert "refresh_token" not in public
     assert any(

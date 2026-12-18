@@ -73,3 +73,5 @@ Updated: 2026-11-15. [Contracts](API_OVERVIEW.md); service/controller source is 
 6. Disconnect removes connection; stale send failures clean records per existing adapter.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Open the user row shield for details. Resend uses normal code limits. A manual confirmation activates only a pending signup and invalidates outstanding codes. Failed notice delivery is reported separately.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) New and reused uploads check student eligibility again at admission. Backup addresses do not confer eligibility.

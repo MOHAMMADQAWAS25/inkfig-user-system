@@ -114,3 +114,5 @@ Do not run manual migrations/deployments or production fixtures without explicit
 5. Request explicit approval for manual migration/deploy/production mutation if needed.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). Account verification is available in System Administration. User migration 033 precedes the API and web release.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) Exhibition submissions and resubmissions require a verified student address and existing participation grants.

@@ -418,3 +418,47 @@ async def test_verification_recovery_without_pending_challenge_does_not_consume_
     assert len(gateway.code) == 6
     await service.verify_email(request.email, gateway.code)
     assert repo.activated
+
+
+@pytest.mark.parametrize(("address", "expected"), [
+    (" 00000001@STUDENTS.HEBRON.EDU ", "student"),
+    ("Teacher.Name@Hebron.edu", "teacher"),
+    ("12345678@hebron.edu", "teacher"),
+    ("a" * 64 + "@hebron.edu", "teacher"),
+])
+def test_type_comes_from_primary_email(address: str, expected: str) -> None:
+    from src.entities.dto.registration import RegisterUserResponse
+
+    request = registration_request(email=address, account_type="student")
+    response = RegisterUserResponse(email=request.email, expires_in_seconds=600, resend_after_seconds=60)
+    assert response.model_dump()["account_type"] == expected
+    assert request.email == address.strip().lower()
+
+
+@pytest.mark.parametrize("email", [
+    "١٢٣٤٥٦٧٨@students.hebron.edu", "12345678@students.hebron.edu.invalid",
+    ".name@hebron.edu", "name.@hebron.edu", "a..b@hebron.edu", "a" * 65 + "@hebron.edu",
+    "teacher@@hebron.edu", "a b@hebron.edu", "K@hebron.edu",
+])
+def test_university_email_validation_is_consistent(email: str) -> None:
+    from src.entities.dto.authentication import LoginRequest, PasswordResetRequest
+    from src.entities.dto.registration import ResendVerificationRequest, VerifyEmailRequest
+
+    with pytest.raises(ValidationError):
+        registration_request(email=email)
+    with pytest.raises(ValidationError):
+        LoginRequest(email=email, password="test-password")
+    with pytest.raises(ValidationError):
+        PasswordResetRequest(email=email)
+    with pytest.raises(ValidationError):
+        VerifyEmailRequest(email=email, code="123456")
+    with pytest.raises(ValidationError):
+        ResendVerificationRequest(email=email)
+
+
+@pytest.mark.parametrize("email", ["a..b@gmail.com", "a.@gmail.com", ".a@gmail.com"])
+def test_invalid_backup_email_dots(email: str) -> None:
+    from src.entities.dto.settings import UpdateBackupEmailRequest
+
+    with pytest.raises(ValidationError):
+        UpdateBackupEmailRequest(backup_email=email, backup_email_confirmation=email, current_password="test-password")

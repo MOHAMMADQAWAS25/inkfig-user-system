@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-from src.entities.dto.registration import RegisterUserRequest
+from src.entities.dto.registration import AccountEmailResponse, RegisterUserRequest
 from src.entities.enums.account_status import AccountStatus
 
 SYSTEM_ADMIN_EMAIL = "mohammadqawas25@gmail.com"
@@ -14,7 +14,7 @@ def normalize_authentication_email(value: str) -> str:
     normalized = value.strip().lower()
     if normalized == SYSTEM_ADMIN_EMAIL:
         return normalized
-    return RegisterUserRequest.validate_hebron_email(normalized)
+    return RegisterUserRequest.validate_hebron_email(value)
 
 
 class LoginRequest(BaseModel):
@@ -54,11 +54,10 @@ class TokenResponse(BaseModel):
     permissions: list[str] = []
 
 
-class SessionResponse(BaseModel):
+class SessionResponse(AccountEmailResponse):
     show_backup_email_prompt: bool = False
     expires_in: int
     user_id: UUID
-    email: str
     full_name: str
     role: str = "user"
     permissions: list[str] = []

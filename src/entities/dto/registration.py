@@ -1,18 +1,44 @@
 import re
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 from src.entities.enums.gender import Gender
 from src.entities.dto.profile_avatar import AvatarUploadResponse
 
 
-STUDENT_EMAIL_PATTERN = re.compile(r"^\d{8}@students\.hebron\.edu$")
+STUDENT_EMAIL_PATTERN = re.compile(r"^[0-9]{8}@students\.hebron\.edu$")
 STAFF_EMAIL_PATTERN = re.compile(
-    r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@hebron\.edu$"
+    r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@hebron\.edu$"
 )
 PHONE_PATTERN = re.compile(r"^[0-9]{10}$")
+
+
+AccountType = Literal["student", "teacher"]
+
+
+def university_account_type(email: str) -> AccountType | None:
+    """Primary university address only. Legacy external accounts have no affiliation."""
+    value = email.strip()
+    if not value.isascii():
+        return None
+    value = value.lower()
+    if STUDENT_EMAIL_PATTERN.fullmatch(value):
+        return "student"
+    if (STAFF_EMAIL_PATTERN.fullmatch(value) and not value.startswith(".")
+            and ".." not in value and ".@" not in value):
+        return "teacher"
+    return None
+
+
+class AccountEmailResponse(BaseModel):
+    email: str
+
+    @computed_field
+    def account_type(self) -> AccountType | None:
+        return university_account_type(self.email)
 
 
 class RegisterUserRequest(BaseModel):
@@ -30,16 +56,12 @@ class RegisterUserRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_hebron_email(cls, value: str) -> str:
-        normalized = value.strip().lower()
-        if not (
-            STUDENT_EMAIL_PATTERN.fullmatch(normalized)
-            or STAFF_EMAIL_PATTERN.fullmatch(normalized)
-        ):
+        if university_account_type(value) is None:
             raise ValueError(
                 "Email must be 8 digits followed by @students.hebron.edu "
                 "or a valid @hebron.edu address."
             )
-        return normalized
+        return value.strip().lower()
 
     @field_validator("phone_number")
     @classmethod
@@ -114,8 +136,7 @@ class RegisteredUser(BaseModel):
     created_at: datetime
 
 
-class RegisterUserResponse(BaseModel):
-    email: str
+class RegisterUserResponse(AccountEmailResponse):
     verification_required: bool = True
     expires_in_seconds: int
     resend_after_seconds: int

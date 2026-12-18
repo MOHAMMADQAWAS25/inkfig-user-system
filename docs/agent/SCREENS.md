@@ -39,3 +39,5 @@ This repo renders no frontend UI. See
 Actual rendering/RTL/loading/errors live in frontend; HTTP contracts here are not UI prototypes.
 
 2026-12-16 - [INKFIG-VERIFY-099](../collaboration/tasks/INKFIG-VERIFY-099.md). System Administration → User Management shows a verification shield for manageable accounts. The dialog is localized in English and Arabic.
+
+2026-12-19 · [INKFIG-ACCOUNT-TYPE-1219](../collaboration/tasks/INKFIG-ACCOUNT-TYPE-1219.md) Signup and Settings show account type. Exhibition entry and retry controls are limited to students. Keep historical submission access.

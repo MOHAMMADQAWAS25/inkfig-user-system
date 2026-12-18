@@ -2,6 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from src.entities.dto.registration import AccountEmailResponse
 from src.entities.dto.settings import UpdateProfileSettingsRequest
 from src.entities.enums.account_status import AccountStatus
 from src.entities.enums.gender import Gender
@@ -71,10 +72,9 @@ class ManagedProfile(BaseModel):
     date_of_birth: date
 
 
-class UserAdministrationResponse(BaseModel):
+class UserAdministrationResponse(AccountEmailResponse):
     account_state: AccountState | None = None
     user_id: UUID
-    email: str
     full_name: str
     role: Role
     is_active: bool
