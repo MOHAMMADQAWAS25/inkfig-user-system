@@ -5646,3 +5646,21 @@ Synchronize with main before publishing. Direct release replaces the automatic C
 
 ### Notes
 Review the unlinked records separately before any cleanup. Response contents are neutral, delivery timing is not guaranteed constant.
+
+## 2026-12-18 - Allow one-character User Management search
+
+### Request
+
+Allow InkFig search fields to respond from one non-space character.
+
+### Changes
+
+The admin user directory accepts single-character queries through the existing authorized and paginated name and email filter.
+
+### Verification
+
+232 tests passed and 1 skipped in the full suite. The updated permission and query regression also passed.
+
+### Deployment and Git
+
+fix/single-character-search. No migration required. Deploy inkfig-main-system and inkfig-user-system before inkfig-user-FE.

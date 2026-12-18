@@ -158,6 +158,10 @@ def test_list_permissions_and_new_query_validation(path: str, permission: str, g
             client.cookies.set("inkfig_access", token)
         response = client.get(path)
         assert response.status_code == status
+        if granted and path == "/admin/users":
+            for short_query in ("a", "\u0641"):
+                assert client.get(path, params={"query": short_query, "role": "user"}).status_code == 200
+                service.list_users.assert_awaited_with(50, 0, short_query, Role.USER, None)
         if granted:
             invalid = "?target_type=invalid&sort=invalid&reason_code=invalid" if path == "/reports" else "?role=invalid&is_active=invalid"
             assert client.get(path + invalid).status_code == 422
