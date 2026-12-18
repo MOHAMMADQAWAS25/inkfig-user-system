@@ -1,5 +1,7 @@
 # User-system decisions
 
+2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). Keep private submission lineage, neutral recovery replies and grouped autocomplete. Retain the one-user policy. No new provider calls.
+
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). The owner requested combined errors to avoid suggesting successful delivery. A single error groups multiple causes. Comparing success and error across endpoints still permits account enumeration. Revert to uniform responses for stronger privacy.
 
 2026-12-18 - [INKFIG-VERIFY-1218](../collaboration/tasks/INKFIG-VERIFY-1218.md). Keep password checks first. Use neutral wording for unknown addresses. Never store a password, code or reset token in navigation state. Only pending registrations receive verification codes and only verified accounts receive reset codes.

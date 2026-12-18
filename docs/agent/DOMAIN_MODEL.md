@@ -1,5 +1,7 @@
 # Identity and community domain model
 
+2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). No migration required.
+
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). No migration. Existing separate hashed quotas continue to prevent an ineligible attempt from delaying the first eligible code. Verification and reset challenges retain their existing lifetimes.
 
 2026-12-18 - [INKFIG-VERIFY-1218](../collaboration/tasks/INKFIG-VERIFY-1218.md). No migration required. Reuse pending verification records and email rate limits. No new account is created during recovery. Throttling keys are hashed and separated from actual signup/reset delivery for ineligible attempts.

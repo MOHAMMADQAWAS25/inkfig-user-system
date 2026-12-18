@@ -62,6 +62,9 @@ class PasswordResetService:
     async def request(self, email: str, destination: Literal["primary", "backup"] | None = None) -> PasswordResetRequestResponse:
         user = await self._authentication_repository.find_user_by_email(email)
         if user is not None and user.account_status == AccountStatus.ADMIN_SUSPENDED:
+            denied = await self._reserve_email_send(f"ineligible:{email}")
+            if not denied.allowed:
+                raise EmailCodeRateLimitExceededError(denied.retry_after_seconds)
             raise AccountAdminSuspendedError
         if user is not None and user.email_verified_at is not None and user.backup_email and destination is None:
             return PasswordResetRequestResponse(

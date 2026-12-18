@@ -1,5 +1,7 @@
 # Screens supported by the user backend
 
+2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). My submissions and review history include withdrawn and expired labels. Reset offers both destinations. Verification and reset explain conditional delivery.
+
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). Localized inline alert below the email field with two recovery links. Editing the email clears the notice. Settings respects reset retry timing when the API provides it.
 
 2026-12-18 - [INKFIG-VERIFY-1218](../collaboration/tasks/INKFIG-VERIFY-1218.md). English and Arabic recovery links, university email entry, edit-address and existing-code options, resend timer and explicit continuation to sign in or password reset. A correct password plus a verification-required response opens a prominent action.

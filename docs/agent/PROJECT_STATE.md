@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). Offer the same reset choices regardless of account status and give neutral replies on missing destinations, unavailable accounts and delivery failures. Preserve send limits and valid-code checks.
+
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). Forgot Password and Verify Email now return to an editable email field with combined guidance if the requested code is unavailable. This supersedes the previous neutral request behavior.
 
 2026-12-18 - [INKFIG-VERIFY-1218](../collaboration/tasks/INKFIG-VERIFY-1218.md). Standalone email verification is available from sign in and password reset. Existing signup still enters the code step directly.

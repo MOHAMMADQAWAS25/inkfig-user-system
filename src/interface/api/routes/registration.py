@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -114,7 +115,9 @@ async def resend_verification(
             detail="Wait before requesting another verification code.",
             headers={"Retry-After": str(error.retry_after_seconds)},
         ) from error
-    except VerificationNotFoundError as error:
-        raise HTTPException(status_code=404, detail="No pending verification was found.") from error
-    except EmailDeliveryError as error:
-        raise HTTPException(status_code=503, detail="The verification email could not be sent.") from error
+    except (VerificationNotFoundError, EmailDeliveryError) as error:
+        if isinstance(error, EmailDeliveryError):
+            logging.getLogger(__name__).error("Verification email delivery failed")
+        return ResendVerificationResponse(
+            email=request.email, expires_in_seconds=600, resend_after_seconds=60,
+        )

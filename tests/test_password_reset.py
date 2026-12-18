@@ -318,18 +318,29 @@ async def test_recovery_route_errors_do_not_disclose_individual_account_states()
     from src.interface.api.routes.password_reset import request_password_reset
     from src.interface.api.routes.registration import resend_verification
 
+    from src.entities.dto.authentication import PasswordResetRequestResponse
+    from src.entities.dto.registration import ResendVerificationResponse
+    from src.entities.exceptions.registration import EmailDeliveryError
+    from src.entities.exceptions.authentication import AccountAdminSuspendedError
+
     controller = AsyncMock()
-    request = PasswordResetRequest(email="test@hebron.edu")
-    controller.request.side_effect = PasswordResetUnavailableError
-    with pytest.raises(HTTPException) as reset:
-        await request_password_reset(request, controller)
-    assert reset.value.status_code == 409
-    assert reset.value.detail == "We couldn’t send a reset code. Check your email address or verify your account first."
+    request = PasswordResetRequest(email="test@hebron.edu", destination="primary")
+    prompt = await request_password_reset(PasswordResetRequest(email=request.email), controller)
+    assert prompt.destination_required
+    controller.request.assert_not_awaited()
+    controller.request.return_value = PasswordResetRequestResponse()
+    success = await request_password_reset(request, controller)
+    for failure in (PasswordResetUnavailableError, AccountAdminSuspendedError, EmailDeliveryError):
+        controller.request.side_effect = failure
+        assert await request_password_reset(request, controller) == success
     controller.request.side_effect = EmailCodeRateLimitExceededError(42)
     with pytest.raises(HTTPException) as wait:
         await request_password_reset(request, controller)
     assert wait.value.status_code == 429 and wait.value.headers == {"Retry-After": "42"}
-    controller.resend_verification.side_effect = VerificationNotFoundError
-    with pytest.raises(HTTPException) as verify:
-        await resend_verification(ResendVerificationRequest(email=request.email), controller)
-    assert verify.value.status_code == 404 and verify.value.detail == "No pending verification was found."
+    verify = ResendVerificationRequest(email=request.email)
+    controller.resend_verification.return_value = ResendVerificationResponse(
+        email=request.email, expires_in_seconds=600, resend_after_seconds=60)
+    expected = await resend_verification(verify, controller)
+    for resend_error in (VerificationNotFoundError, EmailDeliveryError):
+        controller.resend_verification.side_effect = resend_error
+        assert await resend_verification(verify, controller) == expected

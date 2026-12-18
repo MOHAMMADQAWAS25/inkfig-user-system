@@ -84,7 +84,7 @@ class PasswordResetRequest(BaseModel):
 
 class PasswordResetRequestResponse(BaseModel):
     destination_required: bool = False
-    message: str = "A reset code has been sent."
+    message: str = "If this account is eligible, a reset code will arrive at the selected address."
     expires_in_seconds: int = 600
     resend_after_seconds: int = 60
     hourly_limit_reached: bool = False
