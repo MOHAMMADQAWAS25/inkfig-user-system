@@ -30,7 +30,7 @@ def test_viewer_is_readable_but_cannot_be_assigned(actor: Role) -> None:
 
     with TestClient(app) as client:
         claims = {"sub": str(actor_id), "role": actor.value, "iss": settings.jwt_issuer,
-                  "permissions": ["system.manage" if actor == Role.SYSTEM_ADMINISTRATOR else "users.role.manage"]}
+                  "permissions": ["users.role.manage"]}
         client.cookies.set("inkfig_access", signed_access(app, claims, settings.jwt_secret))
         denied = client.patch(path, json={"role": "viewer"})
         assert denied.status_code == 422

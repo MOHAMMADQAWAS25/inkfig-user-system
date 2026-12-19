@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.app.services.role_policy import DEPENDENCIES, locked_codes, role_name, validate_change
+from src.app.services.role_policy import DEPENDENCIES, role_name, validate_change
 from src.entities.enums.role import Role
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.integrations.notification_realtime import _publish
@@ -37,7 +37,7 @@ class Grants(BaseModel):
 
 async def owner(actor: Actor, response: Response) -> Principal:
     response.headers["Cache-Control"] = "private, no-store"
-    if actor.role != Role.SYSTEM_ADMINISTRATOR or "system.manage" not in actor.permissions:
+    if actor.role != Role.SYSTEM_ADMINISTRATOR:
         raise HTTPException(403, "Only the System Administrator can manage role permissions.")
     return actor
 
@@ -50,10 +50,9 @@ async def lock_owner(db: AsyncSession, actor: Principal) -> None:
     await db.execute(text("select pg_advisory_xact_lock(92419036)"))
     ok = await db.scalar(text("""
         select 1 from public.user_roles r join public.user_accounts a using(user_id)
-        join public.role_permissions p using(role_code)
-        where r.user_id=:actor and r.role_code='system_administrator' and p.permission_code='system.manage'
+        where r.user_id=:actor and r.role_code='system_administrator'
         and a.is_active and a.account_status='active' and a.token_version=:version and a.email_verified_at is not null
-        for share of r,a,p
+        for share of r,a
     """), {"actor": actor.user_id, "version": actor.version})
     if not ok:
         raise HTTPException(403, "Access changed.")
@@ -89,7 +88,7 @@ async def catalog(db: DB, actor: Owner) -> dict[str, Any]:
         from public.roles r order by r.rank
     """))).mappings()
     return {"permissions": sorted(available), "dependencies": DEPENDENCIES,
-            "roles": [dict(r, locked=sorted(locked_codes(r["code"], available))) for r in rows]}
+            "roles": [dict(r, locked=[]) for r in rows]}
 
 
 @router.post("", status_code=201)
@@ -129,7 +128,7 @@ async def update_grants(code: str, data: Grants, db: DB, actor: Owner) -> dict[s
     if current != data.expected or count != data.affected:
         raise HTTPException(409, "Role or membership changed. Reload and review again.")
     try:
-        validate_change(code, await permissions(db), current, data.permissions)
+        validate_change(await permissions(db), data.permissions)
     except ValueError as error:
         raise HTTPException(403, str(error)) from error
     added, removed = sorted(data.permissions - current), sorted(current - data.permissions)

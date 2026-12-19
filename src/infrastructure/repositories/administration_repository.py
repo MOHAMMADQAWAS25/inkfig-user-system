@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.infrastructure.integrations.session_revocation import commit_session_revocation
 from src.entities.dto.administration import AccountStateConflict, SetRestriction, UserRestrictions, UserAdministrationResponse, UserAdministrationSummary
-from src.entities.enums.role import Role
+from src.entities.enums.role import Role, can_manage_role
 from src.entities.repositories.profile_avatar import ProfileAvatarStorage
 from src.entities.enums.account_status import AccountStatus
 from src.infrastructure.db.postgres.models.user_profile import RefreshTokenModel, RolePermissionModel, UserAccountModel, UserProfileModel, UserRoleModel
@@ -183,9 +183,8 @@ class SqlAlchemyAdministrationRepository:
         previous = await self._session.scalar(select(UserRoleModel.role_code).where(
             UserRoleModel.user_id == user_id).with_for_update())
         if (actor_id == user_id or not previous or role == Role.VIEWER
-                or actor not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR)
-                or (actor == Role.ADMIN and (previous not in ("user", "supervisor", "viewer")
-                                             or role not in (Role.USER, Role.SUPERVISOR)))):
+                or actor is None or not can_manage_role(actor, Role(previous))
+                or not can_manage_role(actor, role)):
             raise AdministrationDeniedError
         if not await self._session.scalar(text("select 1 from public.roles where code=:code"), {"code": role.value}):
             raise AdministrationDeniedError

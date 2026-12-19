@@ -44,7 +44,7 @@ async def _handle(event: dict[str, Any]) -> dict[str, int]:
                   AND a.is_active AND a.account_status = 'active' AND a.email_verified_at IS NOT NULL
                   AND EXISTS (SELECT 1 FROM public.role_permissions p
                       WHERE p.role_code = r.role_code
-                        AND p.permission_code IN ('profile.read_own', 'system.manage'))
+                        AND p.permission_code = 'profile.read_own')
                 FOR SHARE OF a
             """), {"uid": user_id, "version": claims["ver"]})
             if not valid:

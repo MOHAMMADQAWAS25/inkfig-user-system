@@ -69,7 +69,7 @@ def test_invalid_proof(verification: Fixture, change: dict[str, object]) -> None
     repo.verify_pending.assert_not_awaited()
 
 
-def test_admin_read_only_and_hierarchy(verification: Fixture) -> None:
+def test_admin_verification_follows_current_grant_and_hierarchy(verification: Fixture) -> None:
     client, repo, notice = verification
     assert isinstance(client.app, FastAPI)
     client.app.dependency_overrides[current_principal] = lambda: Principal(
@@ -77,6 +77,8 @@ def test_admin_read_only_and_hierarchy(verification: Fixture) -> None:
     repo.status_manager_role.return_value = Role.ADMIN
     assert client.get(PATH).json()["can_verify"] is False
     assert client.post(PATH, json=FORM).status_code == 403
+    repo.verifier_role.return_value = Role.ADMIN
+    assert client.get(PATH).json()["can_verify"] is True
     repo.get_user.return_value.role = Role.ADMIN
     assert client.get(PATH).status_code == 403
     repo.verify_pending.assert_not_awaited()

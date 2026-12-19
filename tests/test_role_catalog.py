@@ -29,37 +29,31 @@ def test_reserved_roles(name: str) -> None:
         role_name(name)
 
 
-@pytest.mark.parametrize("code,perm", [
-    ("viewer", "works.like"), ("system_administrator", "works.like"),
-    ("user", "reports.manage"), ("admin", "works.upload"), ("supervisor", "users.role.manage"),
-    ("custom_" + "a"*32, "system.manage"), ("custom_" + "b"*32, "users.verify"),
-])
-def test_grant_and_revocation_protected(code: str, perm: str) -> None:
-    with pytest.raises(ValueError):
-        validate_change(code, {perm}, set(), {perm})
-    with pytest.raises(ValueError):
-        validate_change(code, {perm}, {perm}, set())
+@pytest.mark.parametrize("code", ["viewer", "user", "supervisor", "admin", "system_administrator", "custom_" + "a"*32])
+def test_no_catalog_lock(code: str) -> None:
+    assert Role(code).value == code
+    grants = {"users.verify", "users.read", "exhibitions.organize", "exhibitions.delete", "reports.create"}
+    validate_change(grants, grants)
+    validate_change(grants, set())
 
 
 def test_review_can_be_separate_from_organization() -> None:
     grants = {"exhibitions.manage", "exhibitions.remove_work"}
-    validate_change("supervisor", grants, set(), grants)
-    validate_change("supervisor", grants, grants, set())
+    validate_change(grants, grants)
+    validate_change(grants, set())
     with pytest.raises(ValueError):
-        validate_change("supervisor", grants, grants, {"exhibitions.remove_work"})
+        validate_change(grants, {"exhibitions.remove_work"})
     with pytest.raises(ValueError):
-        validate_change("supervisor", grants, set(), {"invented"})
+        validate_change(grants, {"invented"})
 
 
 @pytest.mark.asyncio
-async def test_owner_requires_both_role_and_grant() -> None:
-    grant = frozenset({"system.manage"})
-    for principal in (Principal(uuid4(), Role.ADMIN, grant),
-                      Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())):
+async def test_only_system_administrator_keeps_editor_even_after_revoking_all_grants() -> None:
+    for role in (Role.ADMIN, Role.USER, Role.SUPERVISOR, Role.VIEWER, Role("custom_" + uuid4().hex)):
         with pytest.raises(HTTPException) as e:
-            await owner(principal, Response())
+            await owner(Principal(uuid4(), role, frozenset({"system.manage"})), Response())
         assert e.value.status_code == 403
-    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, grant)
+    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())
     response = Response()
     assert await owner(actor, response) == actor
     assert response.headers["Cache-Control"] == "private, no-store"

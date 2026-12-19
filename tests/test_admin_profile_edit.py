@@ -51,7 +51,7 @@ def editor() -> Iterator[tuple[TestClient, AsyncMock, AsyncMock]]:
 
 
 @pytest.mark.parametrize(("actor", "target", "allowed"), [
-    (Role.USER, Role.USER, False), (Role.SUPERVISOR, Role.USER, False),
+    (Role.USER, Role.USER, False), (Role.SUPERVISOR, Role.USER, True), (Role.SUPERVISOR, Role.ADMIN, False),
     (Role.ADMIN, Role.ADMIN, False), (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR, False),
     (Role.ADMIN, Role.USER, True), (Role.ADMIN, Role.SUPERVISOR, True),
     (Role.SYSTEM_ADMINISTRATOR, Role.ADMIN, True),
@@ -121,7 +121,7 @@ def test_restrictions(editor: tuple[TestClient, AsyncMock, AsyncMock], scope: st
                                           participation_blocked=True, reporting_blocked=False)
     assert client.get(url).status_code == 401
     for role, target, allowed in [
-        (Role.USER, Role.USER, False), (Role.SUPERVISOR, Role.USER, False),
+        (Role.USER, Role.USER, False), (Role.SUPERVISOR, Role.USER, True), (Role.SUPERVISOR, Role.ADMIN, False),
         (Role.ADMIN, Role.ADMIN, False), (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR, False),
         (Role.ADMIN, Role.SUPERVISOR, True), (Role.SYSTEM_ADMINISTRATOR, Role.ADMIN, True),
     ]:

@@ -30,3 +30,12 @@ ROLE_RANK = {
     Role.ADMIN: 80,
     Role.SYSTEM_ADMINISTRATOR: 100,
 }
+
+
+def can_manage_role(actor: Role, target: Role) -> bool:
+    """Target hierarchy only. Callers must separately check the current action grant."""
+    if actor == Role.SYSTEM_ADMINISTRATOR:
+        return True
+    if actor.value.startswith("custom_"):
+        return target in (Role.USER, Role.VIEWER, Role.SUPERVISOR)
+    return ROLE_RANK.get(target, 100) < ROLE_RANK[actor]

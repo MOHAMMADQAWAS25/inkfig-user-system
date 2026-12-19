@@ -14,7 +14,7 @@ from src.infrastructure.config.settings import Settings, get_settings
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.integrations.avatar_storage import avatar_storage_for
 from src.infrastructure.repositories.administration_repository import SqlAlchemyAdministrationRepository
-from src.interface.dependencies.authorization import Principal, require_permission
+from src.interface.dependencies.authorization import Principal, current_principal, require_permission
 from src.entities.enums.role import Role
 
 router = APIRouter(prefix="/admin/users", tags=["administration"])
@@ -36,8 +36,11 @@ StatusManager = Annotated[Principal, Depends(require_permission("users.status.ma
 
 @router.get("/{user_id}/verification")
 async def verification_details(
-    user_id: UUID, actor: StatusManager, app: Annotated[AdministrationService, Depends(service)], response: Response,
+    user_id: UUID, actor: Annotated[Principal, Depends(current_principal)],
+    app: Annotated[AdministrationService, Depends(service)], response: Response,
 ) -> VerificationDetails:
+    if actor.permissions.isdisjoint({"users.verify", "users.status.manage"}):
+        raise HTTPException(403, "You cannot view verification for this account.")
     response.headers["Cache-Control"] = "private, no-store"
     try:
         return await app.verification_details(actor.user_id, actor.role, user_id)

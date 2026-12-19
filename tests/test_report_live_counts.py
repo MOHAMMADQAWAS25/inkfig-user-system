@@ -24,8 +24,8 @@ def reporter() -> Principal:
 
 
 @pytest.mark.parametrize("role", ["admin", "system_administrator"])
-@pytest.mark.parametrize("stale", [False, True])
-def test_admin_can_manage_but_never_file_reports(role: str, stale: bool) -> None:
+@pytest.mark.parametrize("granted", [False, True])
+def test_admin_report_creation_requires_current_database_grant(role: str, granted: bool) -> None:
     app = FastAPI()
     app.include_router(reports.router)
     settings = Settings(jwt_secret="test-only-report-role-permission-key")
@@ -36,12 +36,18 @@ def test_admin_can_manage_but_never_file_reports(role: str, stale: bool) -> None
     permissions = ["reports.manage"]
     if role == "system_administrator":
         permissions.append("system.manage")
-    if stale:
+    if granted:
         permissions.append("reports.create")
     token = signed_access(app, {"sub": str(uuid4()), "role": role, "permissions": permissions,
                         "iss": settings.jwt_issuer}, settings.jwt_secret)
     with TestClient(app) as client:
         client.cookies.set("inkfig_access", token)
+        if granted:
+            # signed_access supplies the current database grant independently of the cookie.
+            session.scalar.return_value = False
+            assert client.get("/reports/eligibility").json()["allowed"] is True
+            session.scalar.assert_awaited_once()
+            return
         assert client.get("/reports/eligibility").status_code == 403
         for target in ("user", "work"):
             payload = {"target_type": target, "target_user_id": str(uuid4()), "reason_code": "spam"}

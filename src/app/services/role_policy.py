@@ -2,10 +2,16 @@
 import re
 import unicodedata
 
-from src.entities.enums.role import Role
-
-PROTECTED = {Role.SYSTEM_ADMINISTRATOR.value, Role.VIEWER.value}
 DEPENDENCIES = {
+    "work_types.create": {"work_type_groups.manage"},
+    "users.verify": {"users.read"},
+    # A visible bundle of administrative tools. Never a hidden wildcard.
+    "system.manage": {
+        "users.profile.edit", "users.status.manage", "users.role.manage", "users.verify",
+        "reports.manage", "works.edit_any", "works.delete_any", "exhibitions.delete",
+        "exhibition_works.edit_any", "exhibitions.remove_work", "work_type_groups.manage",
+        "work_types.create", "work_types.edit", "work_types.delete",
+    },
     "users.status.manage": {"users.read"},
     "users.profile.edit": {"users.read"},
     "users.role.manage": {"users.read"},
@@ -27,28 +33,8 @@ def role_name(raw: str) -> str:
     return name
 
 
-def locked_codes(code: str, catalog: set[str]) -> set[str]:
-    if code in PROTECTED:
-        return catalog
-    fixed = {"system.manage", "users.verify"}
-    if code != "admin":
-        fixed.update({"users.role.manage", "exhibitions.delete"})
-    else:
-        fixed.update({"reports.create", "works.upload", "exhibitions.participate"})
-    # New signups always receive User. Do not let signup convey account administration.
-    if code in {"user", "supervisor"}:
-        fixed.update({"users.status.manage", "users.profile.edit"})
-    if code == "user":
-        # Only personal actions are configurable on the default signup role.
-        personal = {"exhibitions.participate", "exhibitions.rate", "profile.read_own",
-                    "reports.create", "works.delete_own", "works.edit_own", "works.like",
-                    "works.save", "works.upload"}
-        return {permission for permission in catalog if permission not in personal}
-    return fixed & catalog
-
-
-def validate_change(code: str, catalog: set[str], current: set[str], desired: set[str]) -> None:
-    if code in PROTECTED or not desired <= catalog or (current ^ desired) & locked_codes(code, catalog):
-        raise ValueError("This role or permission is protected.")
+def validate_change(catalog: set[str], desired: set[str]) -> None:
+    if not desired <= catalog:
+        raise ValueError("Unknown permission.")
     if any(not required <= desired for key, required in DEPENDENCIES.items() if key in desired):
         raise ValueError("Required permissions are missing.")

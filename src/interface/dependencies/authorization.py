@@ -57,14 +57,7 @@ async def current_principal(
 
 def require_permission(permission: str) -> Callable[..., Coroutine[Any, Any, Principal]]:
     async def dependency(principal: Annotated[Principal, Depends(current_principal)]) -> Principal:
-        allowed = permission in principal.permissions or "system.manage" in principal.permissions
-        if permission == "reports.create":
-            # A previous token may still include the grant. System management
-            # must never implicitly grant the ability to file a report.
-            allowed = permission in principal.permissions and principal.role not in (
-                Role.ADMIN, Role.SYSTEM_ADMINISTRATOR,
-            )
-        if not allowed:
+        if permission not in principal.permissions:
             raise HTTPException(403, "You do not have permission to perform this action.")
         return principal
     return dependency

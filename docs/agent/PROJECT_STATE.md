@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-20 - [INKFIG-ROLE-UNLOCK-1220](../collaboration/tasks/INKFIG-ROLE-UNLOCK-1220.md). Allow the System Administrator to change all role permissions.
+
 2026-12-19 - [INKFIG-ROLE-EDITOR-1219](../collaboration/tasks/INKFIG-ROLE-EDITOR-1219.md). Manage protected role grants, custom roles and audit history.
 
 2026-12-19 - [INKFIG-UNLIMITED-ENTRIES-1219](../collaboration/tasks/INKFIG-UNLIMITED-ENTRIES-1219.md). Eligible students may submit any number of works to an exhibition while submissions are open.
