@@ -21,7 +21,7 @@ def setup_service():
 
 
 @pytest.mark.parametrize("action", ["status", "send", "verify"])
-@pytest.mark.parametrize("reason", ["not_eligible", "blocked", "college", "closed", "capacity", "resubmission"])
+@pytest.mark.parametrize("reason", ["not_eligible", "blocked", "college", "closed", "resubmission"])
 async def test_eligibility_first(action, reason):
     service = setup_service()
     service.store.load.side_effect = ParticipationDenied(reason)
@@ -76,3 +76,14 @@ async def test_expired_attempt_limit_and_rate_limit():
     service.mail.send_participation_code.assert_not_awaited()
     with pytest.raises(ValidationError):
         ParticipationRequest.model_validate({"action":"send", "email":"other@example.com"})
+
+
+async def test_verified_student_can_return_for_more_than_ten_uploads_without_new_mail():
+    service = setup_service()
+    user, event = uuid4(), uuid4()
+    service.store.load.return_value = replace(service.store.load.return_value, verified=True)
+    for _ in range(12):
+        assert (await service.run(user, event, ParticipationRequest(action="status"))).verified
+    assert service.store.load.await_count == 12
+    service.mail.send_participation_code.assert_not_awaited()
+    service.limits.reserve_send.assert_not_awaited()
