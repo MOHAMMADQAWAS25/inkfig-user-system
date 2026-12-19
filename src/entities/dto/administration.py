@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from src.entities.dto.registration import AccountEmailResponse
 from src.entities.dto.settings import UpdateProfileSettingsRequest
 from src.entities.enums.account_status import AccountStatus
@@ -97,7 +97,14 @@ class UserAdministrationPage(BaseModel):
 
 
 class ChangeRoleRequest(BaseModel):
-    role: Literal[Role.USER, Role.SUPERVISOR, Role.ADMIN, Role.SYSTEM_ADMINISTRATOR]
+    role: Role
+
+    @field_validator("role")
+    @classmethod
+    def assignable(cls, value: Role) -> Role:
+        if value == Role.VIEWER:
+            raise ValueError("Viewer cannot be assigned.")
+        return value
 
 
 class ChangeStatusRequest(RestrictionReason):

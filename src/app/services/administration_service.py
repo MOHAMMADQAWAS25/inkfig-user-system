@@ -26,7 +26,7 @@ class AdministrationService:
         await self._authorize_management(actor_id, actor_role, target_id, profile=True)
 
     async def _authorize_management(self, actor_id: UUID, actor_role: Role, target_id: UUID, *, profile: bool = False) -> None:
-        if actor_id == target_id or actor_role not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR):
+        if actor_id == target_id or actor_role in (Role.USER, Role.VIEWER, Role.SUPERVISOR):
             raise AdministrationDeniedError
         manager = self._repository.profile_editor_role if profile else self._repository.status_manager_role
         if await manager(actor_id) != actor_role:
@@ -94,10 +94,14 @@ class AdministrationService:
 
     @staticmethod
     def _assert_can_manage(actor_id: UUID, actor_role: Role, target: UserAdministrationResponse, new_role: Role | None = None) -> None:
+        if actor_role.value.startswith("custom_") and new_role is None:
+            if actor_id == target.user_id or target.role != Role.USER:
+                raise AdministrationDeniedError
+            return
         if actor_role not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR) or actor_id == target.user_id:
             raise AdministrationDeniedError
         if new_role == Role.VIEWER:
             raise AdministrationDeniedError
         if actor_role != Role.SYSTEM_ADMINISTRATOR:
-            if ROLE_RANK[target.role] >= ROLE_RANK[actor_role]: raise AdministrationDeniedError
-            if new_role is not None and ROLE_RANK[new_role] >= ROLE_RANK[actor_role]: raise AdministrationDeniedError
+            if ROLE_RANK.get(target.role, 80) >= ROLE_RANK[actor_role]: raise AdministrationDeniedError
+            if new_role is not None and ROLE_RANK.get(new_role, 80) >= ROLE_RANK[actor_role]: raise AdministrationDeniedError

@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+import re
 from enum import StrEnum
 
 
@@ -7,6 +10,17 @@ class Role(StrEnum):
     SUPERVISOR = "supervisor"
     ADMIN = "admin"
     SYSTEM_ADMINISTRATOR = "system_administrator"
+
+    @classmethod
+    def _missing_(cls, value: object) -> Role | None:
+        # Stable opaque identifiers. Only the repository can authorize an existing role.
+        if not isinstance(value, str) or not re.fullmatch(r"custom_[0-9a-f]{32}", value):
+            return None
+        member = str.__new__(cls, value)
+        member._name_ = value
+        member._value_ = value
+        return member
+
 
 
 ROLE_RANK = {

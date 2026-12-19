@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.infrastructure.config.settings import get_settings
+from src.interface.api.routes.roles import router as roles_router
 from src.interface.api.routes.administration import router as administration_router
 from src.interface.api.routes.reports import router as reports_router
 from src.interface.api.routes.authentication import router as authentication_router
@@ -31,6 +32,7 @@ def create_app() -> FastAPI:
     app.include_router(registration_router, prefix=settings.api_prefix)
     app.include_router(authentication_router, prefix=settings.api_prefix)
     app.include_router(password_reset_router, prefix=settings.api_prefix)
+    app.include_router(roles_router, prefix=settings.api_prefix)
     app.include_router(administration_router, prefix=settings.api_prefix)
     app.include_router(reports_router, prefix=settings.api_prefix)
     app.include_router(participation_router, prefix=settings.api_prefix)

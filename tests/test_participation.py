@@ -1,4 +1,5 @@
 from dataclasses import replace
+from typing import Any, Literal
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -12,7 +13,7 @@ from src.entities.dto.email_code_rate_limit import EmailCodeRateDecision
 pytestmark = pytest.mark.asyncio
 
 
-def setup_service():
+def setup_service() -> Any:
     store, mail, limits = AsyncMock(), AsyncMock(), AsyncMock()
     store.retry_after.return_value = 35
     store.load.return_value = ParticipationState("12345678@students.hebron.edu", b"fp", "Student", "Spring", False, None, 0, 0)
@@ -22,7 +23,7 @@ def setup_service():
 
 @pytest.mark.parametrize("action", ["status", "send", "verify"])
 @pytest.mark.parametrize("reason", ["not_eligible", "blocked", "college", "closed", "resubmission"])
-async def test_eligibility_first(action, reason):
+async def test_eligibility_first(action: Literal["status", "send", "verify"], reason: str) -> None:
     service = setup_service()
     service.store.load.side_effect = ParticipationDenied(reason)
     with pytest.raises(ParticipationDenied, match=reason):
@@ -32,7 +33,7 @@ async def test_eligibility_first(action, reason):
     service.store.confirm.assert_not_awaited()
 
 
-async def test_codes_are_scoped_and_only_sent_on_request():
+async def test_codes_are_scoped_and_only_sent_on_request() -> None:
     service = setup_service()
     user, event, source = uuid4(), uuid4(), uuid4()
     state = service.store.load.return_value
@@ -59,7 +60,7 @@ async def test_codes_are_scoped_and_only_sent_on_request():
     service.mail.send_participation_code.assert_awaited_once()
 
 
-async def test_expired_attempt_limit_and_rate_limit():
+async def test_expired_attempt_limit_and_rate_limit() -> None:
     service = setup_service()
     user, event = uuid4(), uuid4()
     request = ParticipationRequest(action="verify", code="000000")
@@ -78,7 +79,7 @@ async def test_expired_attempt_limit_and_rate_limit():
         ParticipationRequest.model_validate({"action":"send", "email":"other@example.com"})
 
 
-async def test_verified_student_can_return_for_more_than_ten_uploads_without_new_mail():
+async def test_verified_student_can_return_for_more_than_ten_uploads_without_new_mail() -> None:
     service = setup_service()
     user, event = uuid4(), uuid4()
     service.store.load.return_value = replace(service.store.load.return_value, verified=True)

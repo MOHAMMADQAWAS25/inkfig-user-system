@@ -176,6 +176,25 @@ class SqlAlchemyAdministrationRepository:
         await deliver_restriction(self._session, user_id, request.scope, event)
 
     async def set_role(self, user_id: UUID, role: Role, actor_id: UUID) -> None:
+        # Recheck authority and the target after taking the assignment lock.
+        from src.app.services.administration_service import AdministrationDeniedError
+        await self._session.execute(text("select pg_advisory_xact_lock(92419036)"))
+        actor = await self._manager_role(actor_id, "users.role.manage")
+        previous = await self._session.scalar(select(UserRoleModel.role_code).where(
+            UserRoleModel.user_id == user_id).with_for_update())
+        if (actor_id == user_id or not previous or role == Role.VIEWER
+                or actor not in (Role.ADMIN, Role.SYSTEM_ADMINISTRATOR)
+                or (actor == Role.ADMIN and (previous not in ("user", "supervisor", "viewer")
+                                             or role not in (Role.USER, Role.SUPERVISOR)))):
+            raise AdministrationDeniedError
+        if not await self._session.scalar(text("select 1 from public.roles where code=:code"), {"code": role.value}):
+            raise AdministrationDeniedError
+        if previous == role.value:
+            return
+        await self._session.execute(text("""
+            insert into inkfig_internal.role_changes(actor_id,role_code,action,target_id,previous_role,affected_users)
+            values(:actor,:code,'assigned',:target,:previous,1)
+        """), {"actor": actor_id, "code": role.value, "target": user_id, "previous": previous})
         await self._session.execute(update(UserRoleModel).where(UserRoleModel.user_id == user_id).values(role_code=role.value, assigned_by=actor_id, assigned_at=datetime.now(timezone.utc)))
         await self._invalidate_sessions(user_id)
 
