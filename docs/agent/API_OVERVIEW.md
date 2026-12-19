@@ -1,5 +1,7 @@
 # User API overview
 
+2026-12-19 - [INKFIG-COLLEGE-1219](../collaboration/tasks/INKFIG-COLLEGE-1219.md). POST /auth/signup and PUT /admin/users/{id}/profile require college. Both private profile GETs return it. PUT /settings/profile rejects college.
+
 2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). POST /auth/password-reset/request without a destination prompts for delivery choice. Explicit destinations return 202. POST /auth/resend-verification returns the same shape for unavailable requests. Rate limits still apply.
 
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). POST /auth/password-reset/request returns 409 if there is no eligible destination. POST /auth/resend-verification returns 404 when no pending challenge exists. Both endpoints report throttling with 429 and Retry-After. No new response fields.

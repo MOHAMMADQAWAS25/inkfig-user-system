@@ -1,5 +1,7 @@
 # Screens supported by the user backend
 
+2026-12-19 - [INKFIG-COLLEGE-1219](../collaboration/tasks/INKFIG-COLLEGE-1219.md). Signup has a bilingual college picker with no default. Settings displays a read-only label. The managed profile dialog edits college.
+
 2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). My submissions and review history include withdrawn and expired labels. Reset offers both destinations. Verification and reset explain conditional delivery.
 
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). Localized inline alert below the email field with two recovery links. Editing the email clears the notice. Settings respects reset retry timing when the API provides it.

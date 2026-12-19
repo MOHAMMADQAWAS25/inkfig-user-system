@@ -6,8 +6,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.infrastructure.integrations.session_revocation import commit_session_revocation
 
+from src.entities.dto.administration import ManagedProfileUpdate
 from src.entities.dto.settings import ProfileSettingsResponse, UpdateProfileSettingsRequest
 from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError, ProfileNotFoundError
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 from src.entities.enums.account_status import AccountStatus
 from src.infrastructure.db.postgres.models.user_profile import PasswordResetCodeModel, RefreshTokenModel, UserAccountModel, UserProfileModel
@@ -41,6 +43,8 @@ class SqlAlchemySettingsRepository:
         )).scalar_one_or_none()
         if model is None:
             raise ProfileNotFoundError
+        if isinstance(request, ManagedProfileUpdate):
+            model.college = request.college.value
         model.full_name = request.full_name
         model.phone_number = request.phone_number
         model.gender = request.gender.value
@@ -105,6 +109,7 @@ class SqlAlchemySettingsRepository:
     @staticmethod
     def _to_response(profile: UserProfileModel, is_active: bool, backup_email: str | None = None) -> ProfileSettingsResponse:
         return ProfileSettingsResponse(
+            college=College(profile.college),
             email=profile.email, full_name=profile.full_name, phone_number=profile.phone_number,
             backup_email=backup_email,
             gender=Gender(profile.gender), date_of_birth=profile.date_of_birth, is_active=is_active,

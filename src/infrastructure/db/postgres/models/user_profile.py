@@ -21,6 +21,7 @@ class UserProfileModel(Base):
         primary_key=True,
     )
     email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True)
+    college: Mapped[str] = mapped_column(String(40), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone_number: Mapped[str] = mapped_column(String(16), nullable=False)
     gender: Mapped[str] = mapped_column(String(16), nullable=False)

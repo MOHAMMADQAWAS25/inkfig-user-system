@@ -1,5 +1,7 @@
 # User-service end-to-end flows
 
+2026-12-19 - [INKFIG-COLLEGE-1219](../collaboration/tasks/INKFIG-COLLEGE-1219.md). Select a college during registration. For corrections, an authorized administrator edits another eligible user in System Administration. Users cannot change their own college.
+
 2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). Pending withdrawal goes to history. At closing, pending reviews expire and existing approved removal requests remain actionable. Successful search evidence is rechecked against visible works.
 
 2026-12-18 - [INKFIG-RECOVERY-1218](../collaboration/tasks/INKFIG-RECOVERY-1218.md). After Send, correct the address or use Verify email or Sign up from reset, and Sign in or Sign up from verification. No code step or new timer on 409/404. An existing code can still be entered during a cooldown. Sign in still checks the password first.

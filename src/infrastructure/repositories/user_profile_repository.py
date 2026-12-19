@@ -41,6 +41,7 @@ class SqlAlchemyUserProfileRepository:
     ) -> RegisteredUser:
         model = UserProfileModel(
             user_id=profile.user_id,
+            college=profile.college.value,
             email=profile.email,
             full_name=profile.full_name,
             phone_number=profile.phone_number,

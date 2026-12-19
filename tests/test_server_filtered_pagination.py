@@ -53,7 +53,7 @@ async def test_user_filters_counts_and_pagination_execute_before_limit() -> None
                 # Keep alphabetic digits: SQLite's UUID affinity must not coerce IDs to integers.
                 user_id = UUID(f"abcdef00-0000-0000-0000-{index + 1:012x}")
                 session.add(UserAccountModel(user_id=user_id, email=f"artist{index}@example.com", password_hash="test-only", is_active=index >= 15, created_at=datetime(2026, 10, 1, tzinfo=timezone.utc)))
-                session.add(UserProfileModel(user_id=user_id, email=f"artist{index}@example.com", full_name="Special 50%_ Artist" if index == 32 else "Ordinary Artist", phone_number=f"059{index:07d}", gender="female", date_of_birth=date(2000, 1, 1), avatar_object_path="profiles/special photo.png" if index == 32 else None))
+                session.add(UserProfileModel(user_id=user_id, college="pharmacy", email=f"artist{index}@example.com", full_name="Special 50%_ Artist" if index == 32 else "Ordinary Artist", phone_number=f"059{index:07d}", gender="female", date_of_birth=date(2000, 1, 1), avatar_object_path="profiles/special photo.png" if index == 32 else None))
                 session.add(UserRoleModel(user_id=user_id, role_code="admin" if index == 32 else "user"))
             session.flush()
             storage = SupabaseAvatarStorage('https://storage.example.com', 'test-only', 'profile-avatars')

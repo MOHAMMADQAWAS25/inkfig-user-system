@@ -12,6 +12,7 @@ def arguments(**overrides: str) -> argparse.Namespace:
         "full_name": "InkFig Admin",
         "phone_number": "0590000000",
         "gender": "male",
+        "college": "medicine",
         "date_of_birth": "2000-01-01",
     }
     values.update(overrides)
@@ -31,6 +32,7 @@ def test_accepts_a_valid_external_administrator_profile() -> None:
     (
         ("email", "administrator@example.com"),
         ("phone_number", "123"),
+        ("college", "unknown"),
         ("date_of_birth", "2999-01-01"),
     ),
 )

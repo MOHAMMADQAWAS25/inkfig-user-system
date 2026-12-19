@@ -1,13 +1,15 @@
 import re
 from datetime import date
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from src.entities.dto.registration import AccountEmailResponse, RegisterUserRequest
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 
 
 class ProfileSettingsResponse(AccountEmailResponse):
+    college: College
     backup_email: str | None = None
     full_name: str
     phone_number: str
@@ -41,6 +43,8 @@ class UpdateBackupEmailRequest(BaseModel):
 
 
 class UpdateProfileSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     full_name: str = Field(min_length=3, max_length=60)
     phone_number: str = Field(min_length=10, max_length=10)
     gender: Gender

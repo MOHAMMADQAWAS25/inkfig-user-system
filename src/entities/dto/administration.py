@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.entities.dto.registration import AccountEmailResponse
 from src.entities.dto.settings import UpdateProfileSettingsRequest
 from src.entities.enums.account_status import AccountStatus
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 from src.entities.enums.role import Role
 
@@ -62,10 +63,11 @@ class SetRestriction(ReportingRestriction):
 
 
 class ManagedProfileUpdate(UpdateProfileSettingsRequest):
-    model_config = ConfigDict(extra="forbid")
+    college: College
 
 
 class ManagedProfile(BaseModel):
+    college: College
     full_name: str
     phone_number: str
     gender: Gender

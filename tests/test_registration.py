@@ -27,6 +27,7 @@ def registration_request(**overrides: object) -> RegisterUserRequest:
         "email": "12345678@students.hebron.edu",
         "full_name": "Student Name",
         "phone_number": "0599123456",
+        "college": "medicine",
         "gender": "female",
         "date_of_birth": "2002-05-17",
         "password": "correct-password",
@@ -74,6 +75,7 @@ def test_registration_rejects_phone_numbers_without_exactly_ten_digits(
     [
         "email",
         "full_name",
+        "college",
         "phone_number",
         "gender",
         "date_of_birth",
@@ -88,6 +90,12 @@ def test_registration_requires_every_field(field: str) -> None:
         RegisterUserRequest.model_validate(values)
 
 
+@pytest.mark.parametrize("college", ["", None, "Science", "unlisted"])
+def test_signup_rejects_unknown_college(college: object) -> None:
+    with pytest.raises(ValidationError):
+        registration_request(college=college)
+
+
 class FakePasswordHasher:
     def hash(self, password: str) -> str:
         return f"hashed:{password}"
@@ -100,6 +108,7 @@ class FakeProfileRepository:
     def __init__(self) -> None:
         self.challenge: PendingEmailVerification | None = None
         self.failed_attempts = 0
+        self.college: str | None = None
         self.activated = False
         self.legacy_user_id: UUID | None = None
         self.restarted_legacy = False
@@ -110,6 +119,7 @@ class FakeProfileRepository:
     async def create_pending(
         self, profile: UserProfileCreate, verification: EmailVerificationCreate
     ) -> RegisteredUser:
+        self.college = profile.college
         self.challenge = PendingEmailVerification(
             verification_id=uuid4(),
             user_id=profile.user_id,
@@ -267,8 +277,9 @@ async def test_registration_resumes_existing_pending_verification() -> None:
         "test-secret",
     )
 
-    result = await service.register(registration_request())
+    result = await service.register(registration_request(college="pharmacy"))
 
+    assert repository.college == "medicine"
     assert result.verification_required is True
     assert repository.challenge.verification_id != original_verification_id
     assert repository.challenge.code_hash != email_gateway.code

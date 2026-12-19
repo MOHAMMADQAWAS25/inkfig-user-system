@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import asyncpg  # type: ignore[import-untyped]
 
+from src.entities.enums.college import College
 from src.infrastructure.security.passwords import Pbkdf2PasswordHasher
 
 STUDENT_EMAIL_PATTERN = re.compile(r"^\d{8}@students\.hebron\.edu$")
@@ -21,6 +22,7 @@ PHONE_PATTERN = re.compile(r"^[0-9]{10}$")
 class SystemAdministratorProfile:
     email: str
     full_name: str
+    college: College
     phone_number: str
     gender: str
     date_of_birth: date
@@ -49,6 +51,7 @@ def parse_profile(arguments: argparse.Namespace) -> SystemAdministratorProfile:
         email=email,
         full_name=full_name,
         phone_number=phone_number,
+        college=College(arguments.college),
         gender=arguments.gender,
         date_of_birth=date_of_birth,
     )
@@ -109,14 +112,15 @@ async def create_system_administrator(
                 await connection.execute(
                     """insert into public.user_profiles
                        (user_id, email, full_name, phone_number, gender, date_of_birth,
-                        is_active, email_verified_at)
-                       values ($1, $2, $3, $4, $5, $6, true, now())""",
+                        is_active, email_verified_at, college)
+                       values ($1, $2, $3, $4, $5, $6, true, now(), $7)""",
                     user_id,
                     profile.email,
                     profile.full_name,
                     profile.phone_number,
                     profile.gender,
                     profile.date_of_birth,
+                    profile.college.value,
                 )
             else:
                 await connection.execute(
@@ -131,8 +135,8 @@ async def create_system_administrator(
                 await connection.execute(
                     """insert into public.user_profiles
                        (user_id, email, full_name, phone_number, gender, date_of_birth,
-                        is_active, email_verified_at)
-                       values ($1, $2, $3, $4, $5, $6, true, now())
+                        is_active, email_verified_at, college)
+                       values ($1, $2, $3, $4, $5, $6, true, now(), $7)
                        on conflict (user_id) do update set
                          email = excluded.email,
                          full_name = excluded.full_name,
@@ -148,6 +152,7 @@ async def create_system_administrator(
                     profile.phone_number,
                     profile.gender,
                     profile.date_of_birth,
+                    profile.college.value,
                 )
                 await connection.execute(
                     "delete from public.refresh_tokens where user_id = $1", user_id
@@ -181,6 +186,7 @@ def argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--email", required=True)
     parser.add_argument("--full-name", required=True)
+    parser.add_argument("--college", choices=list(College), required=True)
     parser.add_argument("--phone-number", required=True)
     parser.add_argument("--gender", required=True, choices=("male", "female"))
     parser.add_argument("--date-of-birth", required=True)

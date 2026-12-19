@@ -10,6 +10,7 @@ from src.entities.dto.settings import (
     UpdateProfileSettingsRequest,
     UpdateBackupEmailRequest,
 )
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 from src.entities.exceptions.settings import CurrentPasswordInvalidError
 from src.infrastructure.security.passwords import Pbkdf2PasswordHasher
@@ -23,7 +24,7 @@ class SettingsRepositoryStub:
         self.active = True
 
     async def get_profile(self, user_id: UUID) -> ProfileSettingsResponse:
-        return ProfileSettingsResponse(email="12345678@students.hebron.edu", full_name="Ink Fig", phone_number="0599123456", gender=Gender.FEMALE, date_of_birth=date(2000, 1, 1), is_active=True)
+        return ProfileSettingsResponse(college=College.MEDICINE, email="12345678@students.hebron.edu", full_name="Ink Fig", phone_number="0599123456", gender=Gender.FEMALE, date_of_birth=date(2000, 1, 1), is_active=True)
 
     async def get_password_hash(self, user_id: UUID) -> str:
         return self.password_hash
@@ -31,7 +32,7 @@ class SettingsRepositoryStub:
     async def update_profile(
         self, user_id: UUID, request: UpdateProfileSettingsRequest
     ) -> ProfileSettingsResponse:
-        return ProfileSettingsResponse(email="12345678@students.hebron.edu", is_active=True, **request.model_dump())
+        return ProfileSettingsResponse(college=College.MEDICINE, email="12345678@students.hebron.edu", is_active=True, **request.model_dump())
 
     async def update_password(self, user_id: UUID, password_hash: str) -> None:
         self.updated_password_hash = password_hash

@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 from src.entities.dto.profile_avatar import AvatarUploadResponse
 
@@ -42,6 +43,7 @@ class AccountEmailResponse(BaseModel):
 
 
 class RegisterUserRequest(BaseModel):
+    college: College
     email: str = Field(min_length=1, max_length=254)
     full_name: str = Field(min_length=3, max_length=60)
     phone_number: str = Field(min_length=7, max_length=24)
@@ -97,6 +99,7 @@ class RegisterUserRequest(BaseModel):
 
 
 class UserProfileCreate(BaseModel):
+    college: College
     user_id: UUID
     password_hash: str
     email: str

@@ -77,6 +77,7 @@ class RegistrationService:
             user_id=user_id,
             password_hash=self._password_hasher.hash(request.password),
             email=request.email,
+            college=request.college,
             full_name=request.full_name,
             phone_number=request.phone_number,
             gender=request.gender,

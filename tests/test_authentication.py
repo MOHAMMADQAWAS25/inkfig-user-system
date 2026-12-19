@@ -13,6 +13,7 @@ from src.entities.dto.authentication import (
 )
 from src.entities.dto.registration import RegisterUserRequest
 from src.entities.enums.account_status import AccountStatus
+from src.entities.enums.college import College
 from src.entities.enums.gender import Gender
 from src.entities.exceptions.authentication import (
     AccountAdminSuspendedError,
@@ -103,6 +104,7 @@ def test_system_administrator_email_is_accepted_only_for_authentication() -> Non
         RegisterUserRequest(
             email=email,
             full_name="InkFig Admin",
+            college=College.MEDICINE,
             phone_number="0598500140",
             gender=Gender.MALE,
             date_of_birth=date(2004, 10, 5),

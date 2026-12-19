@@ -15,18 +15,18 @@ from src.entities.enums.role import Role
 from src.entities.exceptions.settings import PhoneNumberAlreadyExistsError
 from src.entities.repositories.administration import AdministrationRepository
 from src.infrastructure.config.settings import Settings, get_settings
-from src.interface.api.routes import administration
+from src.interface.api.routes import administration, settings
 from src.interface.dependencies.settings import get_settings_service
 
 ACTOR, TARGET = uuid4(), uuid4()
 PATH = f"/admin/users/{TARGET}/profile"
-FORM = dict(full_name="Test Artist", phone_number="0500000000", gender="male", date_of_birth="2000-01-01")
+FORM = dict(college="medicine", full_name="Test Artist", phone_number="0500000000", gender="male", date_of_birth="2000-01-01")
 CONFIG = Settings(jwt_secret="unit-test-admin-profile-edit-only-key")
 
 
 def login(client: TestClient, role: Role, grant: bool = True) -> None:
     claims = {"sub": str(ACTOR), "role": role.value, "iss": CONFIG.jwt_issuer,
-              "permissions": ["users.read", "users.profile.edit", "users.status.manage"] if grant else ["users.read"]}
+              "permissions": ["users.read", "users.profile.edit", "users.status.manage", "profile.read_own"] if grant else ["users.read"]}
     client.cookies.set("inkfig_access", signed_access(client.app, claims, CONFIG.jwt_secret))
 
 
@@ -34,6 +34,7 @@ def login(client: TestClient, role: Role, grant: bool = True) -> None:
 def editor() -> Iterator[tuple[TestClient, AsyncMock, AsyncMock]]:
     app = FastAPI()
     app.include_router(administration.router)
+    app.include_router(settings.router)
     repo = AsyncMock(spec=AdministrationRepository)
     repo.profile_editor_role.return_value = Role.ADMIN
     repo.get_user.return_value = UserAdministrationResponse(
@@ -87,11 +88,22 @@ def test_unauthorized_and_stale_sessions(editor: tuple[TestClient, AsyncMock, As
     profiles.update_profile.assert_not_awaited()
 
 
+@pytest.mark.parametrize("role", [Role.USER, Role.ADMIN, Role.SYSTEM_ADMINISTRATOR])
+def test_cannot_change_own_college(editor: tuple[TestClient, AsyncMock, AsyncMock], role: Role) -> None:
+    client, _, profiles = editor
+    login(client, role)
+    assert client.put("/settings/profile", json=FORM).status_code == 422
+    profiles.update_profile.assert_not_awaited()
+    response = client.put("/settings/profile", json={k: v for k, v in FORM.items() if k != "college"})
+    assert response.status_code == 200
+    assert response.json()["college"] == "medicine"
+
+
 def test_validates_only_profile_fields(editor: tuple[TestClient, AsyncMock, AsyncMock]) -> None:
     client, repo, profiles = editor
     login(client, Role.ADMIN)
     for field, value in (("full_name", "  "), ("phone_number", "123"), ("date_of_birth", "2999-01-01"),
-                         ("gender", "bad"), ("email", "new@example.com"), ("role", "admin"),
+                         ("college", "unlisted"), ("college", None), ("gender", "bad"), ("email", "new@example.com"), ("role", "admin"),
                          ("password", "changed"), ("backup_email", None), ("is_active", False)):
         assert client.put(PATH, json={**FORM, field: value}).status_code == 422
     profiles.update_profile.assert_not_awaited()
