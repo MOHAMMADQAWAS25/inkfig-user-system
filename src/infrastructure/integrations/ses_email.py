@@ -41,6 +41,11 @@ class SesVerificationEmailGateway:
         await self._send(email, full_name, code, expires_minutes,
                          "Verify your InkFig email", "complete your InkFig registration")
 
+    async def send_participation_code(self, address: str, name: str, exhibition: str,
+                                      code: str, minutes: int) -> None:
+        await self._send(address, name, code, minutes, "Verify your InkFig exhibition participation",
+                         f"confirm your participation in '{exhibition}' on InkFig")
+
     async def send_manual_verification(self, address: str) -> None:
         subject = "Your InkFig email was verified"
         message = ("An InkFig administrator confirmed your email address. You can now sign in. "

@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-19 - [INKFIG-PARTICIPATION-OTP-1219](../collaboration/tasks/INKFIG-PARTICIPATION-OTP-1219.md). Eligible students confirm access to their primary university email once per exhibition before uploading or resubmitting.
+
 2026-12-19 - [INKFIG-COLLEGE-1219](../collaboration/tasks/INKFIG-COLLEGE-1219.md). College is required at signup. Existing profiles start in Information Technology. Administrators can correct it within their existing target scope.
 
 2026-12-18 - [INKFIG-AUDIT-1218](../collaboration/tasks/INKFIG-AUDIT-1218.md). Offer the same reset choices regardless of account status and give neutral replies on missing destinations, unavailable accounts and delivery failures. Preserve send limits and valid-code checks.
