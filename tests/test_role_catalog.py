@@ -1,13 +1,14 @@
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 
-from src.app.services.role_policy import role_name, validate_change
+from src.app.services.role_policy import READ_ONLY_ROLES, role_name, validate_change
 from src.entities.dto.administration import ChangeRoleRequest
 from src.entities.enums.role import Role
-from src.interface.api.routes.roles import RoleInput, owner
+from src.interface.api.routes.roles import Grants, RoleInput, owner, update_grants
 from src.interface.dependencies.authorization import Principal
 
 
@@ -29,8 +30,21 @@ def test_reserved_roles(name: str) -> None:
         role_name(name)
 
 
-@pytest.mark.parametrize("code", ["viewer", "user", "supervisor", "admin", "system_administrator", "custom_" + "a"*32])
-def test_no_catalog_lock(code: str) -> None:
+@pytest.mark.asyncio
+@pytest.mark.parametrize("desired", [set(), {"works.like"}, {"users.read"}])
+async def test_viewer_rejects_every_update_even_for_owner(desired: set[str]) -> None:
+    db = AsyncMock()
+    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())
+    data = Grants(permissions=desired, expected=set(), affected=0)
+    with pytest.raises(HTTPException) as denied:
+        await update_grants("viewer", data, db, actor)
+    assert denied.value.status_code == 403
+    assert not db.mock_calls
+
+
+@pytest.mark.parametrize("code", ["user", "supervisor", "admin", "system_administrator", "custom_" + "a"*32])
+def test_other_roles_remain_editable(code: str) -> None:
+    assert code not in READ_ONLY_ROLES
     assert Role(code).value == code
     grants = {"users.verify", "users.read", "exhibitions.organize", "exhibitions.delete", "reports.create"}
     validate_change(grants, grants)

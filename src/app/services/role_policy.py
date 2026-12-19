@@ -2,6 +2,10 @@
 import re
 import unicodedata
 
+from src.entities.enums.role import Role
+
+READ_ONLY_ROLES = frozenset({Role.VIEWER.value})
+
 DEPENDENCIES = {
     "work_types.create": {"work_type_groups.manage"},
     "users.verify": {"users.read"},

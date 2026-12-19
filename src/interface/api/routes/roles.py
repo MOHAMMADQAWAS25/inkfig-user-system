@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.app.services.role_policy import DEPENDENCIES, role_name, validate_change
+from src.app.services.role_policy import DEPENDENCIES, READ_ONLY_ROLES, role_name, validate_change
 from src.entities.enums.role import Role
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.integrations.notification_realtime import _publish
@@ -87,8 +87,12 @@ async def catalog(db: DB, actor: Owner) -> dict[str, Any]:
                 order by permission_code) as grants
         from public.roles r order by r.rank
     """))).mappings()
-    return {"permissions": sorted(available), "dependencies": DEPENDENCIES,
-            "roles": [dict(r, locked=[]) for r in rows]}
+    codes = sorted(available)
+    roles = []
+    for row in rows:
+        read_only = row["code"] in READ_ONLY_ROLES
+        roles.append(dict(row, read_only=read_only, locked=codes if read_only else []))
+    return {"permissions": codes, "dependencies": DEPENDENCIES, "roles": roles}
 
 
 @router.post("", status_code=201)
@@ -118,6 +122,8 @@ async def create_role(data: RoleInput, db: DB, actor: Owner) -> dict[str, str]:
 
 @router.put("/{code}/permissions")
 async def update_grants(code: str, data: Grants, db: DB, actor: Owner) -> dict[str, Any]:
+    if code in READ_ONLY_ROLES:
+        raise HTTPException(403, "Viewer permissions are read-only.")
     await lock_owner(db, actor)
     if not await db.scalar(text("select 1 from public.roles where code=:code for update"), {"code": code}):
         raise HTTPException(404, "Role not found.")

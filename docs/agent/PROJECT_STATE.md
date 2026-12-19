@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-20 - [INKFIG-VIEWER-LOCK-1220](../collaboration/tasks/INKFIG-VIEWER-LOCK-1220.md). Reject any Viewer permission update and expose its read-only status.
+
 2026-12-20 - [INKFIG-ROLE-SYNC-1220](../collaboration/tasks/INKFIG-ROLE-SYNC-1220.md). Resolve reporting and participation restrictions from current grants and seed suggestion management.
 
 2026-12-20 - [INKFIG-ROLE-UNLOCK-1220](../collaboration/tasks/INKFIG-ROLE-UNLOCK-1220.md). Allow the System Administrator to change all role permissions.
