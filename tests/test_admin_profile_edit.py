@@ -117,7 +117,8 @@ def test_validates_only_profile_fields(editor: tuple[TestClient, AsyncMock, Asyn
 def test_restrictions(editor: tuple[TestClient, AsyncMock, AsyncMock], scope: str) -> None:
     client, repo, _ = editor
     url = f"/admin/users/{TARGET}/restrictions"
-    repo.restrictions.return_value = dict(role="user", is_active=True, publishing_blocked=False,
+    from src.entities.dto.administration import UserRestrictions
+    repo.restrictions.return_value = UserRestrictions(role=Role.USER, can_participate=True, is_active=True, publishing_blocked=False,
                                           participation_blocked=True, reporting_blocked=False)
     assert client.get(url).status_code == 401
     for role, target, allowed in [

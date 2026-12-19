@@ -8,7 +8,7 @@ DEPENDENCIES = {
     # A visible bundle of administrative tools. Never a hidden wildcard.
     "system.manage": {
         "users.profile.edit", "users.status.manage", "users.role.manage", "users.verify",
-        "reports.manage", "works.edit_any", "works.delete_any", "exhibitions.delete",
+        "reports.manage", "suggestions.manage", "works.edit_any", "works.delete_any", "exhibitions.delete",
         "exhibition_works.edit_any", "exhibitions.remove_work", "work_type_groups.manage",
         "work_types.create", "work_types.edit", "work_types.delete",
     },

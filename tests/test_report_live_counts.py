@@ -218,7 +218,7 @@ async def test_eligibility_is_owner_scoped(blocked: bool) -> None:
 async def test_admin_can_block_and_restore_reporter_without_deleting_reports(monkeypatch: pytest.MonkeyPatch, blocked: bool) -> None:
     session = AsyncMock(spec=AsyncSession)
     result = MagicMock()
-    result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": "user"}
+    result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": "user", "can_report": True}
     session.execute.return_value = result
     publish = AsyncMock()
     monkeypatch.setattr(reports, "publish_reports_changed", publish)
@@ -239,11 +239,11 @@ async def test_admin_can_block_and_restore_reporter_without_deleting_reports(mon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("role", ["admin", "system_administrator", "viewer", None])
+@pytest.mark.parametrize("role", ["user", "admin", "system_administrator", "viewer", None])
 async def test_only_reporting_roles_can_be_blocked(role: str | None) -> None:
     session = AsyncMock(spec=AsyncSession)
     result = MagicMock()
-    result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": role}
+    result.mappings.return_value.first.return_value = {"user_id": uuid4(), "role_code": role, "can_report": False}
     session.execute.return_value = result
     with pytest.raises(HTTPException) as error:
         await reports.restrict_reporter(uuid4(), reports.ReportingRestriction(blocked=True, reason="Policy violation"), principal(), cast(AsyncSession, session))
@@ -278,7 +278,7 @@ def test_reporting_restriction_and_eligibility_endpoints_enforce_permissions(end
     session = AsyncMock(spec=AsyncSession)
     session.scalar.return_value = endpoint == "restriction"  # same permanent duration on repeat
     result = MagicMock()
-    result.mappings.return_value.first.return_value = {"role_code": "user", "reporting_blocked": True}
+    result.mappings.return_value.first.return_value = {"role_code": "user", "reporting_blocked": True, "can_report": True}
     session.execute.return_value = result
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_database_session] = lambda: session

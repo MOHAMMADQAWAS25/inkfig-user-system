@@ -18,6 +18,8 @@ class AccountStateConflict(Exception):
 
 
 class UserRestrictions(BaseModel):
+    can_participate: bool = False
+    can_report: bool = False
     account_state: AccountState | None = None
     deadlines: dict[str, datetime | None] = Field(default_factory=dict)
     publishing_blocked: bool

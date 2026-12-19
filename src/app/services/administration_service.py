@@ -77,6 +77,9 @@ class AdministrationService:
 
     async def set_restriction(self, actor_id: UUID, actor_role: Role, target_id: UUID, request: SetRestriction) -> None:
         await self._authorize_management(actor_id, actor_role, target_id)
+        if request.scope == "participation" and request.blocked:
+            if not (await self._repository.restrictions(target_id)).can_participate:
+                raise AdministrationDeniedError
         await self._repository.set_restriction(target_id, actor_id, request)
 
     async def change_role(self, actor_id: UUID, actor_role: Role, target_id: UUID, role: Role) -> UserAdministrationResponse:

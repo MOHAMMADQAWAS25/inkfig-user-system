@@ -17,6 +17,7 @@ from src.infrastructure.integrations.avatar_storage import avatar_storage_for
 from src.infrastructure.integrations.notification_realtime import (
     publish_reports_changed,
 )
+from src.entities.enums.role import Role, can_manage_role
 from src.interface.dependencies.authorization import Principal, require_permission
 from src.app.services.administration_service import AdministrationService
 from src.entities.dto.administration import ChangeStatusRequest
@@ -152,14 +153,18 @@ async def restrict_reporter(
     if user_id == principal.user_id:
         raise HTTPException(403, "You cannot restrict your own reporting access.")
     row = (await session.execute(text("""
-        select ua.user_id,ua.reporting_blocked, ur.role_code from user_accounts ua
+        select ua.user_id,ua.reporting_blocked, ur.role_code,
+               exists(select 1 from role_permissions rp where rp.role_code=ur.role_code
+                      and rp.permission_code='reports.create') can_report
+        from user_accounts ua
         join user_roles ur on ur.user_id=ua.user_id
         where ua.user_id=:user_id for share of ur for update of ua
     """), {"user_id": user_id})).mappings().first()
     if row is None:
         raise HTTPException(404, "Account not found.")
-    if row["role_code"] not in {"user", "supervisor"}:
-        raise HTTPException(403, "Administrator reporting access cannot be restricted here.")
+    if (not row["role_code"] or not can_manage_role(principal.role, Role(row["role_code"]))
+            or (request.blocked and not row["can_report"])):
+        raise HTTPException(403, "You cannot manage this account's reporting access.")
     if row["reporting_blocked"] == request.blocked and (not request.blocked or await same_duration(session, user_id, "reporting", request.duration_hours)):
         return Response(status_code=204)
     event = await record_restriction(session, user_id, principal.user_id, "reporting",
@@ -248,7 +253,7 @@ async def create_report(request: CreateReportRequest, principal: Annotated[Princ
 
 @router.get("", response_model=ReportPage)
 async def list_reports(
-    _: Annotated[Principal, Depends(require_permission("reports.manage"))],
+    principal: Annotated[Principal, Depends(require_permission("reports.manage"))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
     status: str | None = Query(default=None, pattern="^(pending|dismissed|actioned|history)$"),
     limit: int = Query(25, ge=1, le=100), cursor: int = Query(0, ge=0, le=100_000),
@@ -285,7 +290,9 @@ async def list_reports(
                reporter.avatar_object_path reporter_avatar_path,
                coalesce(reporter_account.reporting_blocked,false) and
                coalesce(inkfig_internal.block_until(reporter_account.user_id,'reporting'),'infinity')>statement_timestamp() reporter_reporting_blocked,
-               coalesce(reporter_account.user_id is not null and reporter_role.role_code in ('user','supervisor'),false) reporter_can_be_restricted,
+               reporter_role.role_code as reporter_role,
+               exists(select 1 from role_permissions rp where rp.role_code=reporter_role.role_code
+                      and rp.permission_code='reports.create') as can_report,
                coalesce(target.full_name,'Removed account') target_user_name, coalesce(w.title,r.work_title_snapshot) target_work_title,
                 exists(select 1 from inkfig_internal.regular_work_ids g where g.work_id=w.work_id and w.status='published') regular_work,
                 coalesce((select jsonb_agg(jsonb_build_object('exhibition_id',s.exhibition_id,'name',e.name)
@@ -322,6 +329,13 @@ async def list_reports(
     storage = avatar_storage_for(get_settings()) if any(row["reporter_avatar_path"] for row in rows[:limit]) else None
     for row in rows[:limit]:
         data = dict(row)
+        role = data.pop("reporter_role", None)
+        can_report = data.pop("can_report", False)
+        data["reporter_can_be_restricted"] = bool(
+            role and data.get("reporter_user_id") != principal.user_id
+            and can_manage_role(principal.role, Role(role))
+            and (can_report or data.get("reporter_reporting_blocked"))
+        )
         path = data.pop("reporter_avatar_path")
         items.append(ReportItem(**data, reporter_avatar_url=storage.public_url(path) if storage and path else None))
     return ReportPage(items=items, next_cursor=cursor + limit if len(rows) > limit else None, total=type_counts[target_type or "all"], type_counts=type_counts, queue_counts=queues)

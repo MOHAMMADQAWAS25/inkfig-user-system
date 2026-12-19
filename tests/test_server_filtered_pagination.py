@@ -91,6 +91,7 @@ async def test_report_filters_are_applied_before_limit_with_global_scoped_counts
                 "create table user_profiles (user_id text,full_name text,avatar_object_path text)",
                 "create table user_accounts (user_id text,reporting_blocked boolean,account_status text)",
                 "create table user_roles (user_id text,role_code text)",
+                "create table role_permissions (role_code text,permission_code text)",
                 "create table works (work_id text,title text,status text,owner_user_id text)",
                 "create view visible_works as select * from works where status = 'published'",
             ]:

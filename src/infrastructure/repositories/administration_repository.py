@@ -141,6 +141,10 @@ class SqlAlchemyAdministrationRepository:
                    a.publishing_blocked and coalesce(inkfig_internal.block_until(a.user_id,'publishing'),'infinity')>statement_timestamp() publishing_blocked,
                    a.participation_blocked and coalesce(inkfig_internal.block_until(a.user_id,'participation'),'infinity')>statement_timestamp() participation_blocked,
                    a.reporting_blocked and coalesce(inkfig_internal.block_until(a.user_id,'reporting'),'infinity')>statement_timestamp() reporting_blocked,
+                   exists(select 1 from role_permissions rp where rp.role_code=r.role_code
+                          and rp.permission_code='exhibitions.participate') as can_participate,
+                   exists(select 1 from role_permissions rp where rp.role_code=r.role_code
+                          and rp.permission_code='reports.create') as can_report,
                    a.is_active, r.role_code AS role
             FROM user_accounts a JOIN user_roles r USING (user_id)
             WHERE a.user_id=:id
