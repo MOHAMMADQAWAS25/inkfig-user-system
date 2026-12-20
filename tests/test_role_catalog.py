@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from src.app.services.role_policy import READ_ONLY_ROLES, role_name, validate_change
 from src.entities.dto.administration import ChangeRoleRequest
 from src.entities.enums.role import Role
-from src.interface.api.routes.roles import Grants, RoleInput, owner, update_grants
+from src.interface.api.routes.roles import Grants, RoleInput, delete_role, owner, update_grants
 from src.interface.dependencies.authorization import Principal
 
 
@@ -71,3 +71,54 @@ async def test_only_system_administrator_keeps_editor_even_after_revoking_all_gr
     response = Response()
     assert await owner(actor, response) == actor
     assert response.headers["Cache-Control"] == "private, no-store"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", [r.value for r in Role] + ["custom_", "custom_admin", "future_system_role"])
+async def test_delete_denies_system_and_unknown_role_codes_before_writes(code: str) -> None:
+    db = AsyncMock()
+    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())
+    with pytest.raises(HTTPException) as denied:
+        await delete_role(code, db, actor, 0)
+    assert denied.value.status_code == 403
+    assert not db.mock_calls
+
+
+@pytest.mark.asyncio
+async def test_delete_rechecks_owner_and_rejects_stale_membership() -> None:
+    db = AsyncMock()
+    code = "custom_" + uuid4().hex
+    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())
+    db.scalar.return_value = None
+    with pytest.raises(HTTPException) as denied:
+        await delete_role(code, db, actor, 1)
+    assert denied.value.status_code == 403
+    db.scalar.side_effect = [1, "Team", 2]
+    db.scalars.return_value = []
+    with pytest.raises(HTTPException) as stale:
+        await delete_role(code, db, actor, 1)
+    assert stale.value.status_code == 409
+    db.rollback.assert_awaited_once()
+    db.commit.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", [0, 2])
+async def test_custom_deletion_commits_before_notifying(count: int) -> None:
+    from unittest.mock import patch
+
+    db = AsyncMock()
+    code = "custom_" + uuid4().hex
+    actor = Principal(uuid4(), Role.SYSTEM_ADMINISTRATOR, frozenset())
+    db.scalar.side_effect = [1, "Team", count]
+    db.scalars.return_value = ["active"] if count else []
+    with patch("src.interface.api.routes.roles._publish", new_callable=AsyncMock) as publish:
+        async def check_commit(*args: object) -> None:
+            db.commit.assert_awaited_once()
+        publish.side_effect = check_commit
+        assert await delete_role(code, db, actor, count) == {"affected": count}
+        if count:
+            publish.assert_awaited_once_with(db, ["active"], "access.changed")
+        else:
+            publish.assert_not_called()
+    db.commit.assert_awaited_once()

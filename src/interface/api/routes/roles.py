@@ -12,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app.services.role_policy import DEPENDENCIES, READ_ONLY_ROLES, role_name, validate_change
-from src.entities.enums.role import Role
+from src.entities.enums.role import Role, is_custom_role
+from src.infrastructure.repositories.role_deletion import MembershipChanged, remove_custom_role
 from src.infrastructure.db.postgres.session import get_database_session
 from src.infrastructure.integrations.notification_realtime import _publish
 from src.interface.dependencies.authorization import Principal, current_principal, require_permission
@@ -91,7 +92,7 @@ async def catalog(db: DB, actor: Owner) -> dict[str, Any]:
     roles = []
     for row in rows:
         read_only = row["code"] in READ_ONLY_ROLES
-        roles.append(dict(row, read_only=read_only, locked=codes if read_only else []))
+        roles.append(dict(row, read_only=read_only, deletable=is_custom_role(row["code"]), locked=codes if read_only else []))
     return {"permissions": codes, "dependencies": DEPENDENCIES, "roles": roles}
 
 
@@ -153,21 +154,45 @@ async def update_grants(code: str, data: Grants, db: DB, actor: Owner) -> dict[s
     ids = list(await db.scalars(text("""select c.connection_id from public.websocket_connections c
           join public.user_roles u using(user_id) where u.role_code=:code"""), {"code": code}))
     await db.commit()
+    await publish_access_change(db, ids)
+    return {"changed": True, "affected": count}
+
+
+async def publish_access_change(db: AsyncSession, ids: list[str]) -> None:
     if ids:
         try:
             async with asyncio.timeout(4):
                 await _publish(db, ids, "access.changed")
         except Exception as exc:
             logger.warning("Live access refresh incomplete (%s)", type(exc).__name__)
-    return {"changed": True, "affected": count}
+
+
+@router.delete("/{code}")
+async def delete_role(code: str, db: DB, actor: Owner, affected: int = Query(ge=0)) -> dict[str, int]:
+    if not is_custom_role(code):
+        raise HTTPException(403, "Only custom roles can be deleted.")
+    await lock_owner(db, actor)
+    try:
+        ids = await remove_custom_role(db, code, actor.user_id, affected)
+        if ids is None:
+            raise HTTPException(404, "Role not found.")
+        await db.commit()
+    except MembershipChanged as error:
+        await db.rollback()
+        raise HTTPException(409, "Role membership changed. Review the account count again.") from error
+    await publish_access_change(db, ids)
+    return {"affected": affected}
 
 
 @router.get("/history")
 async def history(db: DB, actor: Owner, before: int | None = Query(None, ge=1)) -> dict[str, Any]:
     rows = (await db.execute(text("""
         select h.id,h.action,h.role_code,h.created_at,h.added,h.removed,h.previous_role,h.affected_users,
-               a.full_name as actor, t.full_name as target
+               a.full_name as actor, t.full_name as target,
+               d.deleted_role_name as role_name, prev.deleted_role_name as previous_role_name
         from inkfig_internal.role_changes h
+        left join inkfig_internal.role_changes d on d.role_code=h.role_code and d.action='deleted'
+        left join inkfig_internal.role_changes prev on prev.role_code=h.previous_role and prev.action='deleted'
         left join public.user_profiles a on a.user_id=h.actor_id
         left join public.user_profiles t on t.user_id=h.target_id
         where cast(:before as bigint) is null or h.id<:before order by h.id desc limit 31

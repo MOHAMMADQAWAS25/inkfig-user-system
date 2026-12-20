@@ -4,6 +4,10 @@ import re
 from enum import StrEnum
 
 
+def is_custom_role(code: str) -> bool:
+    return re.fullmatch(r"custom_[0-9a-f]{32}", code) is not None
+
+
 class Role(StrEnum):
     VIEWER = "viewer"
     USER = "user"
@@ -14,7 +18,7 @@ class Role(StrEnum):
     @classmethod
     def _missing_(cls, value: object) -> Role | None:
         # Stable opaque identifiers. Only the repository can authorize an existing role.
-        if not isinstance(value, str) or not re.fullmatch(r"custom_[0-9a-f]{32}", value):
+        if not isinstance(value, str) or not is_custom_role(value):
             return None
         member = str.__new__(cls, value)
         member._name_ = value

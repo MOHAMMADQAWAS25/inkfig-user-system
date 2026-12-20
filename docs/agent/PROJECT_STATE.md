@@ -1,5 +1,7 @@
 # Project state - inkfig-user-system
 
+2026-12-20 - [INKFIG-ROLE-DELETE-1220](../collaboration/tasks/INKFIG-ROLE-DELETE-1220.md). System Administrator may delete generated custom roles, automatically returning affected accounts to User.
+
 2026-12-20 - [INKFIG-VIEWER-LOCK-1220](../collaboration/tasks/INKFIG-VIEWER-LOCK-1220.md). Reject any Viewer permission update and expose its read-only status.
 
 2026-12-20 - [INKFIG-ROLE-SYNC-1220](../collaboration/tasks/INKFIG-ROLE-SYNC-1220.md). Resolve reporting and participation restrictions from current grants and seed suggestion management.
